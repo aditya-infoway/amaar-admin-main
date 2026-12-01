@@ -42,6 +42,14 @@ import { exportToExcel, exportToPdf } from "../shared/export";
 
 const BASE = "master/quotation-master/modelprice";
 
+const getFinancialYearId = () => {
+  try {
+    return Number(localStorage.getItem("financialYearId")) || null;
+  } catch {
+    return null;
+  }
+};
+
 const typeOptions = [
   { id: 1, name: "BOM" },
   { id: 2, name: "Manual" },
@@ -63,14 +71,14 @@ export default function ModelPrice() {
   const [groupOptions, setGroupOptions] = useState<any[]>([]);
   const [selectedItem, setSelectedItem] = useState<any[]>([]);
   const [selectedGroup, setSelectedGroup] = useState<any[]>([]);
-   const [referenceOptions, setReferenceOptions] = useState<any[]>([]);
+  const [referenceOptions, setReferenceOptions] = useState<any[]>([]);
   const [selectedReference, setSelectedReference] = useState<any>([]);
 
   // form state
   const [selectedModel, setSelectedModel] = useState<any[]>([]);
   const [modelData, setModelData] = useState<any>({
     modelPriceId: null,
-     modelPriceNo: "",
+    modelPriceNo: "",
     referenceModelPriceId: null,
     effectiveDate: null,
     finishedGoodsItemId: null,
@@ -113,7 +121,7 @@ export default function ModelPrice() {
           id: String(r.modelPriceId),
           modelPriceId: r.modelPriceId,
           modelName: r.modelName || r.itemName || "",
-              modelPriceNo: r.modelPriceNo || "",
+          modelPriceNo: r.modelPriceNo || "",
           effectiveDate: r.effectiveDate || null,
           itemCode: r.itemCode || "",
           currentDate: r.currentDate,
@@ -383,11 +391,11 @@ export default function ModelPrice() {
 
       setModelData({
         modelPriceId: d.modelPriceId,
-         modelPriceNo: d.modelPriceNo || "",
+        modelPriceNo: d.modelPriceNo || "",
         referenceModelPriceId: d.referenceModelPriceId || null,
         effectiveDate: d.effectiveDate
           ? dayjs(d.effectiveDate).format("YYYY-MM-DD")
-         : null,
+          : null,
         finishedGoodsItemId: d.finishedGoodsItemId,
         modelName: d.modelName || "",
         currentDate: dayjs(d.currentDate).format("YYYY-MM-DD"),
@@ -422,6 +430,9 @@ export default function ModelPrice() {
   const handleOpenCreate = () => {
     setModelData({
       modelPriceId: null,
+       modelPriceNo: "",
+      referenceModelPriceId: null,
+      effectiveDate: null,
       finishedGoodsItemId: null,
       modelName: "",
       currentDate: dayjs().format("YYYY-MM-DD"),
@@ -429,84 +440,93 @@ export default function ModelPrice() {
       totalValue: 0,
       status: "active",
     });
-;
     setSelectedModel([]);
     resetCurrentRow();
-     setSelectedReference([]);
+    setSelectedReference([]);
     fetchNextNo();
     setDrawerOpen(true);
   };
 
-
   const fetchReferences = useCallback(async (fgId: number | null) => {
-  if (!fgId) return setReferenceOptions([]);
-  try {
-    const res = await Get(`${BASE}/references`, { finishedGoodsItemId: fgId }, false);
-    setReferenceOptions(
-      (res?.data?.data || []).map((r: any) => ({
-        id: r.modelPriceId,
-        name: r.label,
-        modelPriceId: r.modelPriceId,
-      })),
+    if (!fgId) return setReferenceOptions([]);
+    try {
+      const res = await Get(
+        `${BASE}/references`,
+        { finishedGoodsItemId: fgId },
+        false,
+      );
+      setReferenceOptions(
+        (res?.data?.data || []).map((r: any) => ({
+          id: r.modelPriceId,
+          name: r.label,
+          modelPriceId: r.modelPriceId,
+        })),
+      );
+    } catch {
+      setReferenceOptions([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchReferences(modelData.finishedGoodsItemId);
+  }, [modelData.finishedGoodsItemId, fetchReferences]);
+
+  useEffect(() => {
+    if (!modelData.modelPriceId || !modelData.referenceModelPriceId) return;
+    const ref = referenceOptions.find(
+      (o) => Number(o.modelPriceId) === Number(modelData.referenceModelPriceId),
     );
-  } catch {
-    setReferenceOptions([]);
-  }
-}, []);
+    if (ref) setSelectedReference(ref);
+  }, [
+    referenceOptions,
+    modelData.modelPriceId,
+    modelData.referenceModelPriceId,
+  ]);
 
-useEffect(() => {
-  fetchReferences(modelData.finishedGoodsItemId);
-}, [modelData.finishedGoodsItemId, fetchReferences]);
+  const fetchNextNo = async () => {
+      const financialYearId = getFinancialYearId();
+    if (!financialYearId) return;
+    try {
+      const res = await Get(`${BASE}/next-no`, { financialYearId }, false);
+      setModelData((p: any) => ({
+        ...p,
+        modelPriceNo: res?.data?.data?.modelPriceNo || "",
+      }));
+    } catch {}
+  };
 
-useEffect(() => {
-  if (!modelData.modelPriceId || !modelData.referenceModelPriceId) return;
-  const ref = referenceOptions.find(
-    (o) => Number(o.modelPriceId) === Number(modelData.referenceModelPriceId),
-  );
-  if (ref) setSelectedReference(ref);
-}, [referenceOptions, modelData.modelPriceId, modelData.referenceModelPriceId]);
-
-const fetchNextNo = async () => {
-  const financialYearId = 1; // TODO: real source
-  try {
-    const res = await Get(`${BASE}/next-no`, { financialYearId }, false);
-    setModelData((p: any) => ({
-      ...p,
-      modelPriceNo: res?.data?.data?.modelPriceNo || "",
-    }));
-  } catch {}
-};
-
-const handleReferenceChange = async (val: any) => {
-  setSelectedReference(val ?? []);
-  const sel = pickFirst(val);
-  if (!sel) {
-    setModelData((p: any) => ({ ...p, referenceModelPriceId: null }));
-    return;
-  }
-  try {
-    const res = await Get(`${BASE}/${sel.modelPriceId}`, {}, false);
-    const comps = (res?.data?.data?.components || []).map((c: any, i: number) => ({
-      id: `ref-${Date.now()}-${i}`,
-      itemId: c.itemId,
-      item: c.itemDescription || c.itemCode || "",
-      type: c.type,
-      groupId: c.groupId,
-      subGroupId: c.subGroupId,
-      group: c.subGroupName || c.groupName || "",
-      weight: c.weight != null ? String(c.weight) : "",
-      rate: c.rate != null ? String(c.rate) : "",
-      value: c.value != null ? String(c.value) : "",
-    }));
-    setModelData((p: any) => ({
-      ...p,
-      referenceModelPriceId: sel.modelPriceId,
-      components: comps,
-    }));
-  } catch (e: any) {
-    toasterrormsg(e?.response?.data?.message || "Failed to load reference");
-  }
-};
+  const handleReferenceChange = async (val: any) => {
+    setSelectedReference(val ?? []);
+    const sel = pickFirst(val);
+    if (!sel) {
+      setModelData((p: any) => ({ ...p, referenceModelPriceId: null }));
+      return;
+    }
+    try {
+      const res = await Get(`${BASE}/${sel.modelPriceId}`, {}, false);
+      const comps = (res?.data?.data?.components || []).map(
+        (c: any, i: number) => ({
+          id: `ref-${Date.now()}-${i}`,
+          itemId: c.itemId,
+          item: c.itemDescription || c.itemCode || "",
+          type: c.type,
+          groupId: c.groupId,
+          subGroupId: c.subGroupId,
+          group: c.subGroupName || c.groupName || "",
+          weight: c.weight != null ? String(c.weight) : "",
+          rate: c.rate != null ? String(c.rate) : "",
+          value: c.value != null ? String(c.value) : "",
+        }),
+      );
+      setModelData((p: any) => ({
+        ...p,
+        referenceModelPriceId: sel.modelPriceId,
+        components: comps,
+      }));
+    } catch (e: any) {
+      toasterrormsg(e?.response?.data?.message || "Failed to load reference");
+    }
+  };
 
   const resetCurrentRow = () => {
     setSelectedItem([]);
@@ -573,7 +593,6 @@ const handleReferenceChange = async (val: any) => {
     if (!currentRow.weight) return toasterrormsg("Weight is required.");
     if (!currentRow.rate) return toasterrormsg("Rate is required.");
 
-
     const dup = modelData.components.some(
       (c: any) =>
         Number(c.itemId) === Number(currentRow.itemId) &&
@@ -582,7 +601,9 @@ const handleReferenceChange = async (val: any) => {
         Number(c.subGroupId || 0) === Number(currentRow.subGroupId || 0),
     );
     if (dup)
-      return toasterrormsg("This item is already added with the same type and group.");
+      return toasterrormsg(
+        "This item is already added with the same type and group.",
+      );
 
     const newComponent = {
       ...currentRow,
@@ -618,11 +639,10 @@ const handleReferenceChange = async (val: any) => {
     setSelectedItem(itemOpt);
     setSelectedGroup(groupOpt ?? []);
     setCurrentRow({ ...comp });
-    
 
     setModelData((prev: any) => ({
       ...prev,
-
+      components: prev.components.filter((c: any) => c.id !== comp.id),
     }));
   };
 
@@ -632,8 +652,7 @@ const handleReferenceChange = async (val: any) => {
     if (modelData.components.length === 0)
       return toasterrormsg("Please add at least one component.");
 
-
-     // handleSaveModel, components check ke baad
+    // handleSaveModel, components check ke baad
     if (secondMode) {
       if (!modelData.referenceModelPriceId)
         return toasterrormsg("Please select Reference.");
@@ -645,12 +664,19 @@ const handleReferenceChange = async (val: any) => {
 
     setSaving(true);
     try {
+       const financialYearId = getFinancialYearId();
+      if (!financialYearId) {
+        setSaving(false);
+        return toasterrormsg(
+          "Financial Year not found. Please select a company year.",
+        );
+      }
       const payload = {
-          financialYearId: 1, // TODO: real source
+         financialYearId,
         finishedGoodsItemId: modelData.finishedGoodsItemId,
         modelName: modelData.modelName,
-         referenceModelPriceId: modelData.referenceModelPriceId,
-       effectiveDate: modelData.effectiveDate,
+        referenceModelPriceId: modelData.referenceModelPriceId,
+        effectiveDate: modelData.effectiveDate,
         currentDate: modelData.currentDate,
         status: modelData.status || "active",
         items: modelData.components.map((c: any) => ({
@@ -758,7 +784,7 @@ const handleReferenceChange = async (val: any) => {
     getPaginationRowModel: getPaginationRowModel(),
   });
 
-    const secondMode = modelData.modelPriceId
+  const secondMode = modelData.modelPriceId
     ? !!modelData.referenceModelPriceId
     : referenceOptions.length > 0;
 
@@ -865,65 +891,79 @@ const handleReferenceChange = async (val: any) => {
                   </div>
                 </div>
 
-
                 {secondMode && (
-  <div className="grid grid-cols-1 gap-3 sm:grid-cols-4 sm:gap-4">
-    <div>
-      <label className="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300">
-        Model Price No
-      </label>
-      <Input
-        value={modelData.modelPriceNo}
-        readOnly
-        className="dark:bg-dark-900 w-full bg-gray-100 text-sm"
-      />
-    </div>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-4 sm:gap-4">
+                    <div>
+                      <label className="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                        Model Price No
+                      </label>
+                      <Input
+                        value={modelData.modelPriceNo}
+                        readOnly
+                        className="dark:bg-dark-900 w-full bg-gray-100 text-sm"
+                      />
+                    </div>
 
-    <div className={modelData.modelPriceId ? "pointer-events-none opacity-50" : ""}>
-      <Combobox
-        data={referenceOptions}
-        displayField="name"
-        value={selectedReference}
-        onChange={handleReferenceChange}
-        placeholder="Select Reference"
-        label="Reference"
-        searchFields={["name"]}
-      />
-    </div>
+                    <div
+                      className={
+                        modelData.modelPriceId
+                          ? "pointer-events-none opacity-50"
+                          : ""
+                      }
+                    >
+                      <Combobox
+                        data={referenceOptions}
+                        displayField="name"
+                        value={selectedReference}
+                        onChange={handleReferenceChange}
+                        placeholder="Select Reference"
+                        label="Reference"
+                        searchFields={["name"]}
+                      />
+                    </div>
 
-    <div>
-      <label className="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300">
-        Model Price Name <span className="text-red-500">*</span>
-      </label>
-      <Input
-        value={modelData.modelName}
-        placeholder="Enter Model Price Name"
-        onChange={(e) =>
-          setModelData({ ...modelData, modelName: e.target.value })
-        }
-        className="w-full text-sm"
-      />
-    </div>
+                    <div>
+                      <label className="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                        Model Price Name <span className="text-red-500">*</span>
+                      </label>
+                      <Input
+                        value={modelData.modelName}
+                        placeholder="Enter Model Price Name"
+                        onChange={(e) =>
+                          setModelData({
+                            ...modelData,
+                            modelName: e.target.value,
+                          })
+                        }
+                        className="w-full text-sm"
+                      />
+                    </div>
 
-    <div>
-      <label className="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300">
-        Effective Date <span className="text-red-500">*</span>
-      </label>
-      <DatePicker
-        placeholder="DD-MM-YYYY"
-        options={{ dateFormat: "d-m-Y", minDate: "today" }}
-        value={modelData.effectiveDate ? [dayjs(modelData.effectiveDate).toDate()] : []}
-        onChange={(dates: any) =>
-          setModelData({
-            ...modelData,
-            effectiveDate: dates?.[0] ? dayjs(dates[0]).format("YYYY-MM-DD") : null,
-          })
-        }
-        className="w-full"
-      />
-    </div>
-  </div>
-)}
+                    <div>
+                      <label className="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                        Effective Date <span className="text-red-500">*</span>
+                      </label>
+                      <DatePicker
+                        placeholder="DD-MM-YYYY"
+                        options={{ dateFormat: "d-m-Y", minDate: "today" }}
+                        value={
+                          modelData.effectiveDate
+                            ? [dayjs(modelData.effectiveDate).toDate()]
+                            : []
+                        }
+                        onChange={(dates: any) =>
+                          setModelData({
+                            ...modelData,
+                            effectiveDate: dates?.[0]
+                              ? dayjs(dates[0]).format("YYYY-MM-DD")
+                              : null,
+                          })
+                        }
+                        className="w-full"
+                      />
+                    </div>
+                  </div>
+                )}
 
                 {/* Row entry */}
                 <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-14">
