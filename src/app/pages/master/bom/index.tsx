@@ -35,6 +35,7 @@ import {
   Info,
   ChevronDown,
 } from "lucide-react";
+import { downloadImportErrorExcel } from "../shared/exportImportErrors";
 export default function BOM2Page() {
   const navigate = useNavigate();
 
@@ -65,14 +66,17 @@ export default function BOM2Page() {
     const buf = await file.arrayBuffer();
     const wb = XLSX.read(buf, { type: "array" });
     const ws = wb.Sheets[wb.SheetNames[0]];
-    const json = XLSX.utils.sheet_to_json<any>(ws, { defval: "", raw: true });
+    const json = XLSX.utils.sheet_to_json<any>(ws, {
+      defval: "",
+      raw: true,
+      blankrows: true,
+    });
 
     const norm = (s: string) => String(s).trim().toLowerCase();
     const map: Record<string, string> = {};
     Object.entries(mapping).forEach(([k, v]) => (map[norm(k)] = v));
-
-    return json.map((row) => {
-      const out: any = {};
+    return json.map((row, i) => {
+      const out: any = { excelRow: i + 2 }; // 👈 header = row 1
       Object.keys(row).forEach((h) => {
         const key = map[norm(h)];
         if (key) out[key] = row[h];
@@ -111,24 +115,43 @@ export default function BOM2Page() {
       const clean = (v: any) => String(v ?? "").trim();
       const num = (v: any) =>
         v === undefined || v === null || v === "" ? 0 : Number(v) || 0;
+      const invalidRows: any[] = [];
+      const rows: any[] = [];
 
-      // 1. Clean rows (blank rows skip)
-      const rows = rawData
-        .filter((r: any) => clean(r.parentCode) && clean(r.childCode))
-        .map((r: any) => ({
-          parentCode: clean(r.parentCode),
-          parentName: clean(r.parentName),
-          serialNo: num(r.serialNo),
-          childCode: clean(r.childCode),
-          childName: clean(r.childName),
-          uom: clean(r.uom),
-          qty: num(r.qty) || 1,
-          length: num(r.length),
-          width: num(r.width),
-          thickness: num(r.thickness),
-        }));
+      rawData.forEach((r: any) => {
+        const p = clean(r.parentCode);
+        const c = clean(r.childCode);
 
-      if (rows.length === 0) {
+        if (p && c) {
+          rows.push({
+            excelRow: r.excelRow,
+            parentCode: p,
+            parentName: clean(r.parentName),
+            serialNo: num(r.serialNo),
+            childCode: c,
+            childName: clean(r.childName),
+            uom: clean(r.uom),
+            qty: num(r.qty) || 1,
+            length: num(r.length),
+            width: num(r.width),
+            thickness: num(r.thickness),
+          });
+          return;
+        }
+
+        // poori blank row => ignore
+        if (!p && !c && !clean(r.parentName) && !clean(r.childName)) return;
+
+        // half-filled row => error
+        invalidRows.push({
+          excelRow: r.excelRow,
+          parentCode: p,
+          childCode: c,
+          missing: !p && !c ? "both" : !p ? "parent" : "child",
+        });
+      });
+
+      if (rows.length === 0 && invalidRows.length === 0) {
         return toasterrormsg("No valid rows found in the file.");
       }
 
@@ -137,7 +160,7 @@ export default function BOM2Page() {
       const parentCodes = Array.from(new Set(rows.map((r) => r.parentCode)));
       const roots = parentCodes.filter((code) => !childSet.has(code));
 
-      if (roots.length === 0) {
+      if (roots.length === 0 && invalidRows.length === 0) {
         return toasterrormsg(
           "Root parent not found. Please check Parent / Child codes.",
         );
@@ -184,7 +207,11 @@ export default function BOM2Page() {
         };
       });
 
-      const response = await Post("master/bom/bulk-import", { boms }, false);
+      const response = await Post(
+        "master/bom/bulk-import",
+        { boms, invalidRows }, // 👈 invalidRows add
+        false,
+      );
 
       if (response.data?.success) {
         toastsuccessmsg(
@@ -194,14 +221,14 @@ export default function BOM2Page() {
         fetchAll();
       } else {
         const errors = response.data?.data;
-        toasterrormsg(
-          Array.isArray(errors) && errors.length > 0
-            ? `Import rejected. ${errors
-                .slice(0, 3)
-                .map((e: any) => `Row ${e.row}: ${e.reason}`)
-                .join(" | ")}${errors.length > 3 ? " ..." : ""}`
-            : response.data?.message || "Import failed.",
-        );
+        if (Array.isArray(errors) && errors.length > 0) {
+          downloadImportErrorExcel(errors); // 👈 auto download
+          toasterrormsg(
+            `Import rejected. ${errors.length} error(s) found. Error file downloaded.`,
+          );
+        } else {
+          toasterrormsg(response.data?.message || "Import failed.");
+        }
       }
     } catch (error) {
       toasterrormsg("Failed to import Excel file. Please check the format.");
@@ -476,7 +503,7 @@ export default function BOM2Page() {
               </div>
 
               {/* ---------- Import rules ---------- */}
-              <div className="rounded-md border border-blue-200 bg-blue-50 p-4 m-6 text-sm text-blue-900 dark:border-blue-800 dark:bg-blue-900/20 dark:text-blue-100 ">
+              <div className="m-6 rounded-md border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900 dark:border-blue-800 dark:bg-blue-900/20 dark:text-blue-100">
                 <div className="mb-2 flex items-center gap-2 font-semibold">
                   <Info className="size-4" />
                   Before you import

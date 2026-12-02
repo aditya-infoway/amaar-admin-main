@@ -239,7 +239,7 @@ export default function SignIn() {
             {/* Right Side - Image */}
             <div className="relative hidden items-center justify-center lg:flex">
               <img
-                src="images/ammar/login.jpeg"
+                src="images/ammar/login.png"
                 alt="Login Banner"
                 className="absolute inset-0 h-full w-full object-cover"
               />

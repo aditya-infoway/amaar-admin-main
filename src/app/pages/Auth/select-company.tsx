@@ -177,7 +177,7 @@ export default function SelectCompany() {
             {/* Right Side - Branding Banner Image */}
             <div className="relative hidden lg:flex items-center justify-center bg-[#b81d24]">
               <img
-                src="images/ammar/login.jpeg"
+                src="images/ammar/login.png"
                 alt="Select Company"
                 className="absolute inset-0 w-full h-full object-cover"
               />
