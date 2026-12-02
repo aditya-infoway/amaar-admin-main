@@ -121,6 +121,7 @@ export default function ModelPrice() {
           id: String(r.modelPriceId),
           modelPriceId: r.modelPriceId,
           modelName: r.modelName || r.itemName || "",
+          finishedGoods: [r.itemCode, r.itemName].filter(Boolean).join(" - "),
           modelPriceNo: r.modelPriceNo || "",
           effectiveDate: r.effectiveDate || null,
           itemCode: r.itemCode || "",
@@ -360,8 +361,6 @@ export default function ModelPrice() {
     setModelData((prev: any) => ({
       ...prev,
       referenceModelPriceId: null,
-      modelName: "",
-      effectiveDate: null,
       components: [],
     }));
     setSelectedGroup([]);
@@ -430,9 +429,9 @@ export default function ModelPrice() {
   const handleOpenCreate = () => {
     setModelData({
       modelPriceId: null,
-       modelPriceNo: "",
+      modelPriceNo: "",
       referenceModelPriceId: null,
-      effectiveDate: null,
+      effectiveDate: dayjs().format("YYYY-MM-DD"),
       finishedGoodsItemId: null,
       modelName: "",
       currentDate: dayjs().format("YYYY-MM-DD"),
@@ -484,7 +483,7 @@ export default function ModelPrice() {
   ]);
 
   const fetchNextNo = async () => {
-      const financialYearId = getFinancialYearId();
+    const financialYearId = getFinancialYearId();
     if (!financialYearId) return;
     try {
       const res = await Get(`${BASE}/next-no`, { financialYearId }, false);
@@ -653,18 +652,16 @@ export default function ModelPrice() {
       return toasterrormsg("Please add at least one component.");
 
     // handleSaveModel, components check ke baad
-    if (secondMode) {
-      if (!modelData.referenceModelPriceId)
-        return toasterrormsg("Please select Reference.");
-      if (!String(modelData.modelName || "").trim())
-        return toasterrormsg("Please enter Model Price Name.");
-      if (!modelData.effectiveDate)
-        return toasterrormsg("Please select Effective Date.");
-    }
+    if (canPickReference && !modelData.referenceModelPriceId)
+      return toasterrormsg("Please select Reference.");
+    if (!String(modelData.modelName || "").trim())
+      return toasterrormsg("Please enter Model Price Name.");
+    if (!modelData.effectiveDate)
+      return toasterrormsg("Please select Effective Date.");
 
     setSaving(true);
     try {
-       const financialYearId = getFinancialYearId();
+      const financialYearId = getFinancialYearId();
       if (!financialYearId) {
         setSaving(false);
         return toasterrormsg(
@@ -672,7 +669,7 @@ export default function ModelPrice() {
         );
       }
       const payload = {
-         financialYearId,
+        financialYearId,
         finishedGoodsItemId: modelData.finishedGoodsItemId,
         modelName: modelData.modelName,
         referenceModelPriceId: modelData.referenceModelPriceId,
@@ -784,9 +781,8 @@ export default function ModelPrice() {
     getPaginationRowModel: getPaginationRowModel(),
   });
 
-  const secondMode = modelData.modelPriceId
-    ? !!modelData.referenceModelPriceId
-    : referenceOptions.length > 0;
+  const canPickReference =
+    !modelData.modelPriceId && referenceOptions.length > 0;
 
   // ─── RENDER ──────────────────────────────────────────────────────────────
   return (
@@ -891,79 +887,75 @@ export default function ModelPrice() {
                   </div>
                 </div>
 
-                {secondMode && (
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-4 sm:gap-4">
-                    <div>
-                      <label className="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300">
-                        Model Price No
-                      </label>
-                      <Input
-                        value={modelData.modelPriceNo}
-                        readOnly
-                        className="dark:bg-dark-900 w-full bg-gray-100 text-sm"
-                      />
-                    </div>
-
-                    <div
-                      className={
-                        modelData.modelPriceId
-                          ? "pointer-events-none opacity-50"
-                          : ""
-                      }
-                    >
-                      <Combobox
-                        data={referenceOptions}
-                        displayField="name"
-                        value={selectedReference}
-                        onChange={handleReferenceChange}
-                        placeholder="Select Reference"
-                        label="Reference"
-                        searchFields={["name"]}
-                      />
-                    </div>
-
-                    <div>
-                      <label className="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300">
-                        Model Price Name <span className="text-red-500">*</span>
-                      </label>
-                      <Input
-                        value={modelData.modelName}
-                        placeholder="Enter Model Price Name"
-                        onChange={(e) =>
-                          setModelData({
-                            ...modelData,
-                            modelName: e.target.value,
-                          })
-                        }
-                        className="w-full text-sm"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300">
-                        Effective Date <span className="text-red-500">*</span>
-                      </label>
-                      <DatePicker
-                        placeholder="DD-MM-YYYY"
-                        options={{ dateFormat: "d-m-Y", minDate: "today" }}
-                        value={
-                          modelData.effectiveDate
-                            ? [dayjs(modelData.effectiveDate).toDate()]
-                            : []
-                        }
-                        onChange={(dates: any) =>
-                          setModelData({
-                            ...modelData,
-                            effectiveDate: dates?.[0]
-                              ? dayjs(dates[0]).format("YYYY-MM-DD")
-                              : null,
-                          })
-                        }
-                        className="w-full"
-                      />
-                    </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-4 sm:gap-4">
+                  <div>
+                    <label className="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                      Model Price No
+                    </label>
+                    <Input
+                      value={modelData.modelPriceNo}
+                      readOnly
+                      className="dark:bg-dark-900 w-full bg-gray-100 text-sm"
+                    />
                   </div>
-                )}
+
+                  <div
+                    className={
+                      canPickReference ? "" : "pointer-events-none opacity-50"
+                    }
+                  >
+                    <Combobox
+                      data={referenceOptions}
+                      displayField="name"
+                      value={selectedReference}
+                      onChange={handleReferenceChange}
+                      placeholder="Select Reference"
+                      label="Reference"
+                      searchFields={["name"]}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                      Model Price Name <span className="text-red-500">*</span>
+                    </label>
+                    <Input
+                      value={modelData.modelName}
+                      placeholder="Enter Model Price Name"
+                      onChange={(e) =>
+                        setModelData({
+                          ...modelData,
+                          modelName: e.target.value,
+                        })
+                      }
+                      className="w-full text-sm"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                      Effective Date <span className="text-red-500">*</span>
+                    </label>
+                    <DatePicker
+                      placeholder="DD-MM-YYYY"
+                      options={{ dateFormat: "d-m-Y", minDate: "today" }}
+                      value={
+                        modelData.effectiveDate
+                          ? [dayjs(modelData.effectiveDate).toDate()]
+                          : []
+                      }
+                      onChange={(dates: any) =>
+                        setModelData({
+                          ...modelData,
+                          effectiveDate: dates?.[0]
+                            ? dayjs(dates[0]).format("YYYY-MM-DD")
+                            : null,
+                        })
+                      }
+                      className="w-full"
+                    />
+                  </div>
+                </div>
 
                 {/* Row entry */}
                 <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-14">

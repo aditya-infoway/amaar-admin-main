@@ -18,8 +18,8 @@ export const navigation = [
  
   // followups,
   // enquiryMaster,
-  accountingMaster,
   purchaseMaster,
+  accountingMaster,
   // stockReport,
   userMaster,
   logout,

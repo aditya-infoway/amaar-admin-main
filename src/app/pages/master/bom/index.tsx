@@ -25,8 +25,16 @@ import { downloadBomImportTemplate } from "../shared/bomImportTemplate";
 import { columns, exportColumns } from "./columns";
 import { mapApiBOM2ToBOM2, BOM2 } from "./data";
 import clsx from "clsx";
-import { Boxes, GitBranch, Upload, Download, X } from "lucide-react";
 import { createPortal } from "react-dom";
+import {
+  Boxes,
+  GitBranch,
+  Upload,
+  Download,
+  X,
+  Info,
+  ChevronDown,
+} from "lucide-react";
 export default function BOM2Page() {
   const navigate = useNavigate();
 
@@ -42,6 +50,8 @@ export default function BOM2Page() {
   const [activeTab, setActiveTab] = useState<"bom" | "subBom">("bom");
   const [data, setData] = useState<BOM2[]>([]);
   const [subBomData, setSubBomData] = useState<BOM2[]>([]);
+
+  const [showMoreRules, setShowMoreRules] = useState(false);
 
   // ---- Import Excel state ----
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -70,9 +80,11 @@ export default function BOM2Page() {
       return out;
     });
   };
+
   const closeImportModal = () => {
     setImportOpen(false);
     setImportFile(null);
+    setShowMoreRules(false);
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
@@ -461,6 +473,169 @@ export default function BOM2Page() {
                       : "Select an Excel / CSV file"}
                   </span>
                 </div>
+              </div>
+
+              {/* ---------- Import rules ---------- */}
+              <div className="rounded-md border border-blue-200 bg-blue-50 p-4 m-6 text-sm text-blue-900 dark:border-blue-800 dark:bg-blue-900/20 dark:text-blue-100 ">
+                <div className="mb-2 flex items-center gap-2 font-semibold">
+                  <Info className="size-4" />
+                  Before you import
+                </div>
+
+                <ul className="list-disc space-y-1 pl-5">
+                  <li>
+                    Use these exact columns:{" "}
+                    <b>
+                      Parent, Item, S. No., Child, Child Name, UOM, QPV, L, W, T
+                    </b>
+                    .
+                  </li>
+                  <li>
+                    Every <b>Parent</b> and <b>Child</b> code must already exist
+                    in <b>Item Master</b>.
+                  </li>
+                  <li>
+                    <b>Child Name</b> must match the Item Master name
+                    (capital/small letters and extra spaces are ignored). Parent{" "}
+                    <b>Item</b> name must not be empty.
+                  </li>
+                  <li>
+                    If even one row is wrong, the <b>whole file is rejected</b>{" "}
+                    and nothing is saved.
+                  </li>
+                </ul>
+
+                <button
+                  type="button"
+                  onClick={() => setShowMoreRules((v) => !v)}
+                  className="mt-3 flex items-center gap-1 text-xs font-medium underline"
+                >
+                  {showMoreRules
+                    ? "Hide full rules"
+                    : "Show full rules and example"}
+                  <ChevronDown
+                    className={clsx(
+                      "size-3.5 transition-transform",
+                      showMoreRules && "rotate-180",
+                    )}
+                  />
+                </button>
+
+                {showMoreRules && (
+                  <div className="mt-3 space-y-3 border-t border-blue-200 pt-3 dark:border-blue-800">
+                    <ul className="list-disc space-y-1 pl-5">
+                      <li>
+                        The <b>sample template uses example codes</b>. Replace
+                        them with codes from your Item Master, otherwise the
+                        import will be rejected.
+                      </li>
+                      <li>
+                        One row = one Parent → Child link. The Parent that is
+                        never a Child anywhere in the file becomes the{" "}
+                        <b>root</b> of the BOM.
+                      </li>
+                      <li>
+                        Rows with an{" "}
+                        <b>empty Parent or Child code are skipped</b>. A blank
+                        row between groups is fine.
+                      </li>
+                      <li>
+                        <b>S. No.</b> sets the order under a parent. <b>QPV</b>{" "}
+                        is the quantity (blank = 1).
+                      </li>
+                      <li>
+                        <b>L, W, T</b> (mm) are optional. Fill all three to
+                        calculate weight from them, or leave them blank to use
+                        the Item Master weight × QPV.
+                      </li>
+                      <li>
+                        An item cannot be its own parent, directly or further up
+                        the tree (circular references are rejected).
+                      </li>
+                      <li>
+                        Keep the codes as <b>Text</b> in Excel so long codes and
+                        leading zeros (like 00110) are not changed.
+                      </li>
+                      <li>
+                        Only the <b>first sheet</b> is read. Allowed files:
+                        .xlsx, .xls, .csv.
+                      </li>
+                      <li>
+                        Imported BOMs are saved as <b>Pending</b> and{" "}
+                        <b>Inactive</b> with no BOM Name/Code. Open each one,
+                        click Edit, select the BOM Name (Finished Goods), set
+                        the Status and Update.
+                      </li>
+                      <li>
+                        A root that is already imported and still Pending cannot
+                        be imported again. Edit or delete it first.
+                      </li>
+                    </ul>
+
+                    <div className="overflow-x-auto">
+                      <table className="w-full border-collapse text-left text-xs">
+                        <thead>
+                          <tr className="bg-blue-100 dark:bg-blue-900/40">
+                            {[
+                              "Parent",
+                              "Item",
+                              "S. No.",
+                              "Child",
+                              "Child Name",
+                              "UOM",
+                              "QPV",
+                            ].map((h) => (
+                              <th
+                                key={h}
+                                className="border border-blue-200 px-2 py-1 font-semibold dark:border-blue-800"
+                              >
+                                {h}
+                              </th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {[
+                            ["1643", "axle", "1", "693445", "spd", "pcs", "2"],
+                            [
+                              "1643",
+                              "axle",
+                              "2",
+                              "697845",
+                              "item kp",
+                              "pcs",
+                              "4",
+                            ],
+                            [
+                              "697845",
+                              "item kp",
+                              "1",
+                              "00110",
+                              "item last",
+                              "pcs",
+                              "3",
+                            ],
+                          ].map((row, i) => (
+                            <tr key={i}>
+                              {row.map((cell, j) => (
+                                <td
+                                  key={j}
+                                  className="border border-blue-200 px-2 py-1 dark:border-blue-800"
+                                >
+                                  {cell}
+                                </td>
+                              ))}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                      <p className="mt-1 text-xs opacity-80">
+                        Example only. Here 1643 is the root, and 697845 is both
+                        a child of 1643 and a parent of 00110.
+                      </p>
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="dark:border-dark-500 flex justify-end gap-2 border-t border-gray-200 px-6 py-4">

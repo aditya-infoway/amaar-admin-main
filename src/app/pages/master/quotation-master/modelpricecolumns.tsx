@@ -23,6 +23,9 @@ export interface PriceComponent {
 export interface ModelPriceItem {
   id: string;
   modelPriceId?: number;
+  modelPriceNo?: string;
+  effectiveDate?: string | null;
+  finishedGoods?: string;
   modelName: string;
   itemCode?: string;
   currentDate: string;
@@ -52,6 +55,18 @@ export const columns: ColumnDef<ModelPriceItem>[] = [
     header: SelectHeader,
     cell: SelectCell,
     enableSorting: false,
+  },
+  {
+    id: "modelPriceNo",
+    accessorKey: "modelPriceNo",
+    header: "MODEL PRICE No",
+    cell: TextCell,
+  },
+  {
+    id: "finishedGoods",
+    accessorKey: "finishedGoods",
+    header: "Finished Goods",
+    cell: TextCell,
   },
   {
     id: "modelName",
@@ -112,6 +127,7 @@ export const columns: ColumnDef<ModelPriceItem>[] = [
 ];
 
 export const exportColumns: ExportColumn<ModelPriceItem>[] = [
+  { key: "finishedGoods", header: "Finished Goods" },
   { key: "modelName", header: "Model Name" },
   { key: "currentDate", header: "Date" },
   { key: "totalValue", header: "Total Value" },

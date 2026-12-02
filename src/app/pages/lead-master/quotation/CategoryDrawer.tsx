@@ -55,6 +55,8 @@ function idOf(selected: DropdownOption[]): number | null {
   return id;
 }
 
+type VehicleType = "tipper" | "trailer" | "sidewall";
+
 interface QuotationDrawerProps {
   isOpen: boolean;
   close: () => void;
@@ -108,18 +110,26 @@ export function QuotationDrawer({
   const [model, setModel] = useState("");
   const [remark, setRemark] = useState("");
   const [vehicleModelData, setVehicleModelData] = useState<{
-    vehicleType: "tipper" | "trailer";
+    vehicleType: VehicleType;
     options: DropdownOption[];
   }>({ vehicleType: "trailer", options: [] });
 
   // Vehicle type controls whether Main Chassis dropdown is shown
-  const [vehicleType, setVehicleType] = useState<"tipper" | "trailer">(
-    "trailer",
-  );
+  const [vehicleType, setVehicleType] = useState<VehicleType>("trailer");
   const vehicleModels =
     vehicleModelData.vehicleType === vehicleType
       ? vehicleModelData.options
       : [];
+
+  // Side Wall = Trailer fields minus Hydraulic; Tipper hides the 8 trailer-only fields
+  const showTrailerFields = vehicleType !== "tipper";
+  const showHydraulic = vehicleType !== "sidewall";
+  const vehicleLabel =
+    vehicleType === "tipper"
+      ? "Tipper"
+      : vehicleType === "sidewall"
+        ? "Side Wall"
+        : "Trailer";
 
   // 17 technical spec dropdowns, in the order shown on the sketch
   const [trailer, setTrailer] = useState<DropdownOption[]>([]);
@@ -547,6 +557,14 @@ export function QuotationDrawer({
       setElectricalTapes([]);
       setSpareWheelCarrier([]);
     }
+    if (vehicleType === "sidewall") {
+      setHydraulic([]);
+      setErrors((prev) => {
+        const next = { ...prev };
+        delete next.hydraulic;
+        return next;
+      });
+    }
   }, [vehicleType]);
 
   const basePrice = useMemo(() => {
@@ -659,29 +677,28 @@ export function QuotationDrawer({
       nextErrors.lead = "Select a Lead";
     }
     if (!qNo) nextErrors.qNo = "Quotation No is required";
-    if (trailer.length === 0) nextErrors.trailer = "Select Trailer";
+    if (trailer.length === 0) nextErrors.trailer = `Select ${vehicleLabel}`;
     if (chassis.length === 0) nextErrors.chassis = "Select Main Chassis";
     if (body.length === 0) nextErrors.body = "Select Body";
-    if (hydraulic.length === 0) nextErrors.hydraulic = "Select Hydraulic";
+    if (showHydraulic && hydraulic.length === 0)
+      nextErrors.hydraulic = "Select Hydraulic";
     if (vehicleType === "trailer" && axle.length === 0)
       nextErrors.axle = "Select Axle";
-    if (vehicleType === "trailer" && suspension.length === 0)
+    if (showTrailerFields && suspension.length === 0)
       nextErrors.suspension = "Select Suspension";
-    if (vehicleType === "trailer" && tyre.length === 0)
-      nextErrors.tyre = "Select Tyre";
-    if (vehicleType === "trailer" && rim.length === 0)
-      nextErrors.rim = "Select Rim";
+    if (showTrailerFields && tyre.length === 0) nextErrors.tyre = "Select Tyre";
+    if (showTrailerFields && rim.length === 0) nextErrors.rim = "Select Rim";
     if (kingPin.length === 0) nextErrors.kingPin = "Select King Pin";
-    if (vehicleType === "trailer" && landingLeg.length === 0)
+    if (showTrailerFields && landingLeg.length === 0)
       nextErrors.landingLeg = "Select Landing Leg";
-    if (vehicleType === "trailer" && brakeSystem.length === 0)
+    if (showTrailerFields && brakeSystem.length === 0)
       nextErrors.brakeSystem = "Select Brake System";
     if (mudguard.length === 0) nextErrors.mudguard = "Select Mudguard";
-    if (vehicleType === "trailer" && electricalTapes.length === 0)
+    if (showTrailerFields && electricalTapes.length === 0)
       nextErrors.electricalTapes = "Select Electrical & Reflective Tapes";
     if (supdRupd.length === 0) nextErrors.supdRupd = "Select SUPD & RUPD";
     if (box.length === 0) nextErrors.box = "Select Tool Box";
-    if (vehicleType === "trailer" && spareWheelCarrier.length === 0)
+    if (showTrailerFields && spareWheelCarrier.length === 0)
       nextErrors.spareWheelCarrier = "Select Spare Wheel Carrier";
     setErrors(nextErrors);
     return Object.keys(nextErrors).length === 0;
@@ -771,7 +788,10 @@ export function QuotationDrawer({
     ];
 
     fields.forEach(({ field, selected, optionalForTipper }) => {
-      if (vehicleType === "tipper" && optionalForTipper) {
+      if (!showTrailerFields && optionalForTipper) {
+        return;
+      }
+      if (!showHydraulic && field === "hydraulic") {
         return;
       }
 
@@ -856,7 +876,7 @@ export function QuotationDrawer({
 
       discountType,
       discountValue: Number(discountValue) || 0,
- 
+
       position: position || null,
 
       createdBy:
@@ -1101,6 +1121,17 @@ export function QuotationDrawer({
     }
   };
 
+  const handleVehicleTypeChange = (type: VehicleType) => {
+    if (type === vehicleType) return;
+    setVehicleType(type);
+    setTrailer([]);
+    setErrors((prev) => {
+      const next = { ...prev };
+      delete next.trailer;
+      return next;
+    });
+  };
+
   return (
     <Transition appear show={isOpen} as={Fragment}>
       <Dialog as="div" className="relative z-100" onClose={handleClose}>
@@ -1259,12 +1290,17 @@ export function QuotationDrawer({
                   <Radio
                     label="Tipper"
                     checked={vehicleType === "tipper"}
-                    onChange={() => setVehicleType("tipper")}
+                    onChange={() => handleVehicleTypeChange("tipper")}
                   />
                   <Radio
                     label="Trailer"
                     checked={vehicleType === "trailer"}
-                    onChange={() => setVehicleType("trailer")}
+                    onChange={() => handleVehicleTypeChange("trailer")}
+                  />
+                  <Radio
+                    label="Side Wall"
+                    checked={vehicleType === "sidewall"}
+                    onChange={() => handleVehicleTypeChange("sidewall")}
                   />
                 </div>
               </div>
@@ -1306,18 +1342,13 @@ export function QuotationDrawer({
                     displayField="label"
                     value={trailer[0] || null}
                     onChange={handleVehicleModelChange}
-                    placeholder={
-                      vehicleType === "tipper"
-                        ? "Select Tipper"
-                        : "Select Trailer"
-                    }
-                    label={
-                      vehicleType === "tipper"
-                        ? "Select Tipper"
-                        : "Select Trailer"
-                    }
+                    placeholder={`Select ${vehicleLabel}`}
+                    label={`Select ${vehicleLabel}`}
                     searchFields={["label"]}
                   />
+                  {errors.trailer && (
+                    <p className="text-error mt-1 text-xs">{errors.trailer}</p>
+                  )}
                 </div>
 
                 {/* 2 - Main Chassis (shown for both Tipper and Trailer) */}
@@ -1361,33 +1392,35 @@ export function QuotationDrawer({
                   )}
                 </div>
 
-                {/* 4 - Hydraulic */}
-                <div>
-                  <Combobox
-                    data={getMasterOptions("Hyd Kit")}
-                    displayField="label"
-                    value={hydraulic[0] || null}
-                    onChange={(value: any) =>
-                      handleMasterChange(
-                        value,
-                        "Hyd Kit",
-                        setHydraulic,
-                        "hydraulic",
-                      )
-                    }
-                    placeholder="Select Hydraulic"
-                    label="Select Hyd"
-                    searchFields={["label"]}
-                  />
-                  {errors.hydraulic && (
-                    <p className="text-error mt-1 text-xs">
-                      {errors.hydraulic}
-                    </p>
-                  )}
-                </div>
+                {/* 4 - Hydraulic (hidden for Side Wall) */}
+                {showHydraulic && (
+                  <div>
+                    <Combobox
+                      data={getMasterOptions("Hyd Kit")}
+                      displayField="label"
+                      value={hydraulic[0] || null}
+                      onChange={(value: any) =>
+                        handleMasterChange(
+                          value,
+                          "Hyd Kit",
+                          setHydraulic,
+                          "hydraulic",
+                        )
+                      }
+                      placeholder="Select Hydraulic"
+                      label="Select Hyd"
+                      searchFields={["label"]}
+                    />
+                    {errors.hydraulic && (
+                      <p className="text-error mt-1 text-xs">
+                        {errors.hydraulic}
+                      </p>
+                    )}
+                  </div>
+                )}
 
                 {/* 5 - Axle (Trailer only) */}
-                {vehicleType === "trailer" && (
+                {showTrailerFields && (
                   <div>
                     <Combobox
                       data={getMasterOptions("Axle")}
@@ -1407,7 +1440,7 @@ export function QuotationDrawer({
                 )}
 
                 {/* 6 - Suspension (Trailer only) */}
-                {vehicleType === "trailer" && (
+                {showTrailerFields && (
                   <div>
                     <Combobox
                       data={getMasterOptions("Suspension")}
@@ -1434,7 +1467,7 @@ export function QuotationDrawer({
                 )}
 
                 {/* 7 - Tyre (Trailer only) */}
-                {vehicleType === "trailer" && (
+                {showTrailerFields && (
                   <div>
                     <Combobox
                       data={getMasterOptions("Tyre")}
@@ -1454,7 +1487,7 @@ export function QuotationDrawer({
                 )}
 
                 {/* 8 - Rim (Trailer only) */}
-                {vehicleType === "trailer" && (
+                {showTrailerFields && (
                   <div>
                     <Combobox
                       data={getMasterOptions("Rim")}
@@ -1497,7 +1530,7 @@ export function QuotationDrawer({
                 </div>
 
                 {/* 10 - Landing Leg (Trailer only) */}
-                {vehicleType === "trailer" && (
+                {showTrailerFields && (
                   <div>
                     <Combobox
                       data={getMasterOptions("Landing Leg")}
@@ -1524,7 +1557,7 @@ export function QuotationDrawer({
                 )}
 
                 {/* 11 - Brake System (Trailer only) */}
-                {vehicleType === "trailer" && (
+                {showTrailerFields && (
                   <div>
                     <Combobox
                       data={getMasterOptions("Brake system")}
@@ -1592,7 +1625,7 @@ export function QuotationDrawer({
                   )}
                 </div>
                 {/* 14 - Electrical & Reflective Tapes (Trailer only) */}
-                {vehicleType === "trailer" && (
+                {showTrailerFields && (
                   <div>
                     <Combobox
                       data={getMasterOptions("Electrical & Reflective tapes")}
@@ -1660,7 +1693,7 @@ export function QuotationDrawer({
                 </div>
 
                 {/* 17 - Spare Wheel Carrier (Trailer only) */}
-                {vehicleType === "trailer" && (
+                {showTrailerFields && (
                   <div>
                     <Combobox
                       data={getMasterOptions("Spare Wheel Carrier")}

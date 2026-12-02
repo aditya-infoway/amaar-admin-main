@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState, useRef } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { Link, useNavigate, useParams } from "react-router";
 
+
 import { Page } from "@/components/shared/Page";
 import { Listbox } from "@/components/shared/form/StyledListbox";
 import { Button, Card, Input, Radio, Switch } from "@/components/ui";
@@ -247,12 +248,12 @@ export default function ItemMasterFormPage() {
             itemCategoryId: item.itemCategoryId
               ? String(item.itemCategoryId)
               : "",
-                     groupId: item.subGroupId
+            groupId: item.subGroupId
               ? `S-${item.subGroupId}`
               : item.groupId
                 ? `G-${item.groupId}`
                 : "",
-            
+
             unit: item.unit || "",
             taxSlab: item.taxSlab || "",
             openingStock:
@@ -441,14 +442,14 @@ export default function ItemMasterFormPage() {
   //     setSubmitting(false);
   //   }
   // };
- 
-   const onSubmit = async (data: ItemMasterFormValues) => {
+
+  const onSubmit = async (data: ItemMasterFormValues) => {
     try {
       isSavingRef.current = true;
       setSubmitting(true);
 
       // Barcode temporarily disabled, isliye backend ko mat bhejo
-           // Barcode temporarily disabled, isliye backend ko mat bhejo
+      // Barcode temporarily disabled, isliye backend ko mat bhejo
       const formData: Partial<ItemMasterFormValues> = { ...data };
       delete formData.barcodeType;
       delete formData.barcode;
@@ -463,6 +464,8 @@ export default function ItemMasterFormPage() {
         subGroupId: selectedGroup?.subGroupId
           ? Number(selectedGroup.subGroupId)
           : null,
+        openingStock: data.openingStock ? Number(data.openingStock) : 0,
+        stockValue: data.stockValue ? Number(data.stockValue) : 0,
         minQty: data.stockMapping ? data.minQty : null,
         maxQty: data.stockMapping ? data.maxQty : null,
         thickness: data.thickness ? Number(data.thickness) : null,
@@ -672,7 +675,7 @@ export default function ItemMasterFormPage() {
                 <Input
                   {...register("hsnCode", {
                     required: "HSN Code is required",
-                     pattern: {
+                    pattern: {
                       value: /^\d{4,24}$/,
                       message: "HSN Code must be 4 to 24 digits",
                     },
@@ -865,7 +868,6 @@ export default function ItemMasterFormPage() {
             <div className="grid gap-4 sm:grid-cols-3">
               <Input
                 {...register("openingStock", {
-                  required: "Opening stock is required",
                   min: {
                     value: 0,
                     message: "Opening stock cannot be negative",
@@ -880,7 +882,6 @@ export default function ItemMasterFormPage() {
 
               <Input
                 {...register("stockValue", {
-                  required: "Stock value is required",
                   min: {
                     value: 0,
                     message: "Stock value cannot be negative",
