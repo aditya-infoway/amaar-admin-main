@@ -846,8 +846,6 @@ const mapApiVehicleItem = (item: any): VehicleCatalogItem => ({
 //   );
 // }
 
-
-
 function AddItemSelector({
   itemCatalog,
   onAdd,
@@ -941,20 +939,18 @@ function AddItemSelector({
           }}
           placeholder="Select item"
           searchFields={["itemCode", "itemName"]}
-  renderItem={(item: any) => (
-  <div className="flex w-full items-center gap-3">
-    <span
-      className="w-24 shrink-0 truncate text-xs font-bold"
-      title={item.itemCode}
-    >
-      {item.itemCode}
-    </span>
+          renderItem={(item: any) => (
+            <div className="flex w-full items-center gap-3">
+              <span
+                className="w-24 shrink-0 truncate text-xs font-bold"
+                title={item.itemCode}
+              >
+                {item.itemCode}
+              </span>
 
-    <span className="min-w-0 truncate text-sm">
-      {item.itemName}
-    </span>
-  </div>
-)}
+              <span className="min-w-0 truncate text-sm">{item.itemName}</span>
+            </div>
+          )}
         />
       </div>
 
@@ -1285,25 +1281,32 @@ interface AccountDrawerForm {
 /* ─────────────────────────────────────────────
    CREATE ACCOUNT DRAWER
 ───────────────────────────────────────────── */
-function CreateAccountDrawer({ open, onClose }: any) {
-  const [form, setForm] = useState<AccountDrawerForm>({
-    accountName: "",
-    mobile: "",
-    group: null,
-    openingBalance: "0",
-    drCr: [],
-    country: { id: "IN", label: "India" },
-    state: null,
-    stateCode: "",
-    district: null,
-    city: null,
-    address: "",
-    gstNo: "",
-  });
+/* ─────────────────────────────────────────────
+   CREATE ACCOUNT DRAWER
+───────────────────────────────────────────── */
+const INITIAL_ACCOUNT_FORM: AccountDrawerForm = {
+  accountName: "",
+  mobile: "",
+  group: null,
+  openingBalance: "0",
+  drCr: [],
+  country: { id: "IN", label: "India" },
+  state: null,
+  stateCode: "",
+  district: null,
+  city: null,
+  address: "",
+  gstNo: "",
+};
+
+function CreateAccountDrawer({ open, onClose, onCreated }: any) {
+  const [form, setForm] = useState<AccountDrawerForm>(INITIAL_ACCOUNT_FORM);
   const [groupOptions, setGroupOptions] = useState<
     { id: number; name: string; role?: string }[]
   >([]);
   const [groupLoading, setGroupLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+
   const countryOptions = useMemo(
     () =>
       Country.getAllCountries().map((c) => ({ id: c.isoCode, label: c.name })),
@@ -1331,20 +1334,15 @@ function CreateAccountDrawer({ open, onClose }: any) {
         : [],
     [form.country, form.state],
   );
+
   const sf = (k: string, v: any) => setForm((f) => ({ ...f, [k]: v }));
+
   const DRCR = [
     { id: 1, name: "CR – Credit" },
     { id: 2, name: "DR – Debit" },
   ];
-  const COUNTRY = [
-    { id: 1, name: "India" },
-    { id: 2, name: "USA" },
-    { id: 3, name: "UAE" },
-    { id: 4, name: "UK" },
-    { id: 5, name: "Singapore" },
-  ];
-  // 👇 NEW — sirf Sundry Creditors & Supplier
-  // 👇 id se filter — Sundry Creditors (30) & Supplier (34)
+
+  // Sirf Sundry Creditors & Supplier groups
   useEffect(() => {
     if (!open) return;
 
@@ -1378,6 +1376,62 @@ function CreateAccountDrawer({ open, onClose }: any) {
 
     fetchGroups();
   }, [open]);
+
+  const handleCreateAccount = async () => {
+    if (!form.accountName.trim())
+      return toasterrormsg("Account Name is required");
+
+    if (!/^[6-9][0-9]{9}$/.test(form.mobile.trim()))
+      return toasterrormsg("Please enter a valid 10-digit mobile number");
+
+    if (!form.group?.id) return toasterrormsg("Please select Group");
+
+    try {
+      setSaving(true);
+
+      const fd = new FormData();
+
+      const payload: Record<string, string> = {
+        quickCreate: "true", // baaki address fields optional
+        accountName: form.accountName.trim(),
+        printName: form.accountName.trim(),
+        groupId: String(form.group.id),
+        openingBalance: form.openingBalance || "0",
+        drOrCr: String(form.drCr?.id) === "1" ? "CR" : "DR",
+        countryName: form.country?.label || "",
+        stateName: form.state?.label || "",
+        stateCode: form.stateCode || "",
+        districtName: form.district?.label || "",
+        cityName: form.city?.label || "",
+        addressLine1: form.address || "",
+        mobileNo: form.mobile.trim(),
+        gstNo: form.gstNo || "",
+        financialYearId: localStorage.getItem("financialYearId") || "",
+      };
+
+      Object.entries(payload).forEach(([key, value]) => {
+        fd.append(key, value);
+      });
+
+      const res = await Post("master/account/create", fd, true);
+
+      if (!res.data?.success) {
+        toasterrormsg(res.data?.message || "Account creation failed");
+        return;
+      }
+
+      toastsuccessmsg("Account created successfully");
+
+      onCreated?.(res.data.data);
+      setForm(INITIAL_ACCOUNT_FORM); // next time drawer khule to khaali ho
+      onClose();
+    } catch (err: any) {
+      toasterrormsg(err?.response?.data?.message || "Something went wrong");
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <Transition appear show={open} as={Fragment}>
       <Dialog as="div" className="relative z-100" onClose={onClose}>
@@ -1422,14 +1476,13 @@ function CreateAccountDrawer({ open, onClose }: any) {
                 onChange={(e: any) => sf("accountName", e.target.value)}
               />
               <Input
-                label="Mobile"
+                label="Mobile *"
                 placeholder="Mobile number"
                 value={form.mobile}
                 onChange={(e: any) => sf("mobile", e.target.value)}
               />
               <div>
-                <FieldLabel>Group</FieldLabel>
-
+                <FieldLabel required>Group</FieldLabel>
                 <Combobox
                   data={groupOptions}
                   displayField="name"
@@ -1555,8 +1608,14 @@ function CreateAccountDrawer({ open, onClose }: any) {
             <Button variant="outlined" color="secondary" onClick={onClose}>
               Cancel
             </Button>
-            <Button color="primary" className="gap-2">
-              <Icon.Plus /> Create Account
+            <Button
+              color="primary"
+              className="gap-2"
+              onClick={handleCreateAccount}
+              disabled={saving}
+            >
+              <Icon.Plus />
+              {saving ? "Creating..." : "Create Account"}
             </Button>
           </div>
         </TransitionChild>
@@ -2917,6 +2976,24 @@ export default function VehiclePurchaseBill() {
       <CreateAccountDrawer
         open={accountDrawerOpen}
         onClose={() => setAccountDrawerOpen(false)}
+        onCreated={(account: any) => {
+          const newParty = {
+            id: account.id,
+            name: account.accountName,
+            mobile: account.mobileNo,
+            balance: Number(account.currentBalance) || 0,
+            drOrCr: account.currentDrOrCr || account.drOrCr,
+            stateName: account.stateName || "",
+          };
+
+          setPartyOptions((prev) => [newParty, ...prev]);
+
+          setHdr((prev) => ({
+            ...prev,
+            partyName: [newParty],
+          }));
+          clearError("partyName");
+        }}
       />
       <BankDetailsDrawer
         open={bankDetailsOpen}

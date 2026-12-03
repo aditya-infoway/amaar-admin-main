@@ -92,6 +92,27 @@ export default function BOM2Page() {
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
+   const handleImportReject = (resData: any) => {
+    // backend errors "error" field me bhejta hai, kabhi "data" me
+    const list = Array.isArray(resData?.error)
+      ? resData.error
+      : Array.isArray(resData?.data)
+        ? resData.data
+        : [];
+
+    if (list.length > 0) {
+      downloadImportErrorExcel(list); // auto download
+      toasterrormsg(
+        `Import rejected. ${list.length} error(s) found. Error file downloaded.`,
+      );
+    } else {
+      toasterrormsg(
+        resData?.message ||
+          "Failed to import Excel file. Please check the format.",
+      );
+    }
+  };
+
   const handleImportExcel = async () => {
     if (!importFile) return toasterrormsg("Please select a file first.");
     const file = importFile;
@@ -209,29 +230,22 @@ export default function BOM2Page() {
 
       const response = await Post(
         "master/bom/bulk-import",
-        { boms, invalidRows }, // 👈 invalidRows add
+        { boms, invalidRows },
         false,
       );
 
-      if (response.data?.success) {
+      if (response?.data?.success) {
         toastsuccessmsg(
           response.data?.message || "BOMs imported successfully.",
         );
         closeImportModal();
         fetchAll();
       } else {
-        const errors = response.data?.data;
-        if (Array.isArray(errors) && errors.length > 0) {
-          downloadImportErrorExcel(errors); // 👈 auto download
-          toasterrormsg(
-            `Import rejected. ${errors.length} error(s) found. Error file downloaded.`,
-          );
-        } else {
-          toasterrormsg(response.data?.message || "Import failed.");
-        }
+        handleImportReject(response?.data);
       }
-    } catch (error) {
-      toasterrormsg("Failed to import Excel file. Please check the format.");
+    } catch (error: any) {
+      // axios 400 pe throw karta hai => yahan se bhi same handler
+      handleImportReject(error?.response?.data);
     } finally {
       setImporting(false);
     }

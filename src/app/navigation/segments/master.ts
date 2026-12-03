@@ -61,6 +61,13 @@ export const master: NavigationTree = {
       title: "Item Location",
       transKey: "Item Location",
     },
+     {
+      id: "unit.list",
+      type: "item",
+      path: "/master/item-master/unit-uom",
+      title: "Item Unit/UOM",
+      transKey: "Item Unit/UOM",
+    },
     {
       id: "itemCategory.list",
       type: "item",

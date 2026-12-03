@@ -1,5 +1,3 @@
-
-
 import { Fragment, useState, useCallback, useEffect, useMemo } from "react";
 import { Button } from "@/components/ui";
 import { Input } from "@/components/ui";
@@ -529,20 +527,20 @@ function AddItemSelector({
             disabled={itemLocked}
             placeholder="Select item / model"
             searchFields={["itemCode", "itemName"]}
-         renderItem={(item: any) => (
-  <div className="flex w-full items-center gap-3">
-    <span
-      className="w-24 shrink-0 truncate text-xs font-bold"
-      title={item.itemCode}
-    >
-      {item.itemCode}
-    </span>
+            renderItem={(item: any) => (
+              <div className="flex w-full items-center gap-3">
+                <span
+                  className="w-24 shrink-0 truncate text-xs font-bold"
+                  title={item.itemCode}
+                >
+                  {item.itemCode}
+                </span>
 
-    <span className="min-w-0 truncate text-sm">
-      {item.itemName}
-    </span>
-  </div>
-)}
+                <span className="min-w-0 truncate text-sm">
+                  {item.itemName}
+                </span>
+              </div>
+            )}
           />
         </div>
         <div className="col-span-6 md:col-span-3">
@@ -689,7 +687,8 @@ interface AccountDrawerForm {
 /* ─────────────────────────────────────────────
    CREATE ACCOUNT DRAWER
 ───────────────────────────────────────────── */
-function CreateAccountDrawer({ open, onClose }: any) {
+
+function CreateAccountDrawer({ open, onClose, onCreated }: any) {
   const [form, setForm] = useState<AccountDrawerForm>({
     accountName: "",
     mobile: "",
@@ -780,6 +779,59 @@ function CreateAccountDrawer({ open, onClose }: any) {
 
     fetchGroups();
   }, [open]);
+  const [saving, setSaving] = useState(false);
+
+  const handleCreateAccount = async () => {
+    if (!form.accountName.trim())
+      return toasterrormsg("Account Name is required");
+
+    if (!form.group?.id) return toasterrormsg("Please select Group");
+    if (!/^[6-9][0-9]{9}$/.test(form.mobile.trim()))
+      return toasterrormsg("Please enter a valid 10-digit mobile number");
+    try {
+      setSaving(true);
+
+      const fd = new FormData();
+
+      const payload: Record<string, string> = {
+        quickCreate: "true", // 👈 NEW: baaki address fields optional ho jayenge
+        accountName: form.accountName.trim(),
+        printName: form.accountName.trim(),
+        groupId: String(form.group.id),
+        openingBalance: form.openingBalance || "0",
+        drOrCr: String(form.drCr?.id) === "1" ? "CR" : "DR",
+        countryName: form.country?.label || "",
+        stateName: form.state?.label || "",
+        stateCode: form.stateCode || "",
+        districtName: form.district?.label || "",
+        cityName: form.city?.label || "",
+        addressLine1: form.address || "",
+        mobileNo: form.mobile || "",
+        gstNo: form.gstNo || "",
+        financialYearId: localStorage.getItem("financialYearId") || "",
+      };
+
+      Object.entries(payload).forEach(([key, value]) => {
+        fd.append(key, value);
+      });
+
+      const res = await Post("master/account/create", fd, true);
+
+      if (!res.data?.success) {
+        toasterrormsg(res.data?.message || "Account creation failed");
+        return;
+      }
+
+      toastsuccessmsg("Account created successfully");
+
+      onCreated(res.data.data);
+      onClose();
+    } catch (err: any) {
+      toasterrormsg(err?.response?.data?.message || "Something went wrong");
+    } finally {
+      setSaving(false);
+    }
+  };
   return (
     <Transition appear show={open} as={Fragment}>
       <Dialog as="div" className="relative z-100" onClose={onClose}>
@@ -824,7 +876,7 @@ function CreateAccountDrawer({ open, onClose }: any) {
                 onChange={(e: any) => sf("accountName", e.target.value)}
               />
               <Input
-                label="Mobile"
+                label="Mobile *"
                 placeholder="Mobile number"
                 value={form.mobile}
                 onChange={(e: any) => sf("mobile", e.target.value)}
@@ -957,8 +1009,14 @@ function CreateAccountDrawer({ open, onClose }: any) {
             <Button variant="outlined" color="secondary" onClick={onClose}>
               Cancel
             </Button>
-            <Button color="primary" className="gap-2">
-              <Icon.Plus /> Create Account
+            <Button
+              color="primary"
+              className="gap-2"
+              onClick={handleCreateAccount}
+              disabled={saving}
+            >
+              <Icon.Plus />
+              {saving ? "Creating..." : "Create Account"}
             </Button>
           </div>
         </TransitionChild>
@@ -2040,6 +2098,23 @@ export default function SalesInvoice() {
       <CreateAccountDrawer
         open={accountDrawerOpen}
         onClose={() => setAccountDrawerOpen(false)}
+        onCreated={(account: any) => {
+          const newParty = {
+            id: account.id,
+            name: account.accountName,
+            mobile: account.mobileNo,
+            balance: Number(account.currentBalance) || 0,
+            drOrCr: account.currentDrOrCr || account.drOrCr,
+            stateName: account.stateName || "",
+          };
+
+          setPartyOptions((prev) => [newParty, ...prev]);
+
+          setHdr((prev) => ({
+            ...prev,
+            partyName: [newParty],
+          }));
+        }}
       />
       <BankDetailsDrawer
         open={bankDetailsOpen}

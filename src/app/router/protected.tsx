@@ -152,6 +152,14 @@ const protectedRoutes: RouteObject = {
                   }),
                 },
                 {
+                  path: "unit-uom",
+                  lazy: async () => ({
+                    Component: (
+                      await import("@/app/pages/master/item-master/unit-uom")
+                    ).default,
+                  }),
+                },
+                {
                   path: "item-group",
                   lazy: async () => ({
                     Component: (
@@ -159,7 +167,7 @@ const protectedRoutes: RouteObject = {
                     ).default,
                   }),
                 },
-  {
+                {
                   path: "sub-group",
                   lazy: async () => ({
                     Component: (

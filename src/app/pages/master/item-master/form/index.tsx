@@ -1,17 +1,26 @@
-import { ChevronLeftIcon } from "@heroicons/react/20/solid";
+import { ChevronLeftIcon, PlusIcon } from "@heroicons/react/20/solid";
 import { useEffect, useMemo, useState, useRef } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { Link, useNavigate, useParams } from "react-router";
-
+import { useNavigate, useParams } from "react-router";
 
 import { Page } from "@/components/shared/Page";
 import { Listbox } from "@/components/shared/form/StyledListbox";
-import { Button, Card, Input, Radio, Switch } from "@/components/ui";
-import { taxSlabOptions, uomOptions } from "../../shared/constants";
+import { Button, Card, Input, Switch } from "@/components/ui";
+import { taxSlabOptions } from "../../shared/constants";
 import { Get, Post, Put, toastsuccessmsg, toasterrormsg } from "@/ApiHelper";
 import { Combobox } from "@/components/shared/form/StyledCombobox";
 import { useUnsavedChanges } from "@/app/contexts/unsavedChanges/context";
-
+import { ItemCategoryDrawer } from "../iteam-category/CategoryDrawer";
+import type { ItemCategory } from "../iteam-category/data";
+import { LocationDrawer } from "../location-master/LocationDrawer"; // file ka naam/path check kar lena
+import type { Location } from "../location-master/data";
+import { UomDrawer } from "../unit-uom/UomDrawer.tsx"; // file rename kiya ho to "../unit-uom/UomDrawer"
+import type { Uom } from "../unit-uom/data";
+import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
+import { ItemGroupDrawer } from "../iteam-group/CategoryDrawer.tsx"; // path/file name check karo
+import type { ItemGroup } from "../iteam-group/data";
+import { SubGroupDrawer } from "../sub-group/SubgroupDrawer.tsx"; // path/file name check karo
+import type { SubGroup } from "../sub-group/data";
 interface ItemMasterFormValues {
   itemCode: string;
   itemName: string;
@@ -20,7 +29,7 @@ interface ItemMasterFormValues {
   itemLocation: string;
   itemCategoryId: string;
   groupId: string;
-  unit: string;
+  unitId: string;
   taxSlab: string;
   openingStock: string;
   stockValue: string;
@@ -48,7 +57,7 @@ const emptyFormValues: ItemMasterFormValues = {
   itemLocation: "",
   itemCategoryId: "",
   groupId: "",
-  unit: "",
+  unitId: "",
   taxSlab: "",
   openingStock: "",
   stockValue: "",
@@ -81,7 +90,69 @@ interface GroupOptionItem extends OptionItem {
   groupId: string; // asli main group id
   subGroupId: string; // sub group select kiya ho to uski id, warna ""
 }
+function AddMasterButton({
+  title,
+  onClick,
+}: {
+  title: string;
+  onClick: () => void;
+}) {
+  return (
+    <Button
+      type="button"
+      color="primary"
+      variant="outlined"
+      title={title}
+      onClick={onClick}
+      className="mt-[26px] flex h-10 w-10 shrink-0 items-center justify-center p-0"
+    >
+      <PlusIcon className="size-5" />
+    </Button>
+  );
+}
 
+function AddGroupMenu({
+  onAddGroup,
+  onAddSubGroup,
+}: {
+  onAddGroup: () => void;
+  onAddSubGroup: () => void;
+}) {
+  return (
+    <Menu as="div" className="relative mt-[26px] shrink-0">
+      <MenuButton
+        as={Button}
+        type="button"
+        color="primary"
+        variant="outlined"
+        title="Add Group / Sub Group"
+        className="flex h-10 w-10 items-center justify-center p-0"
+      >
+        <PlusIcon className="size-5" />
+      </MenuButton>
+      <MenuItems className="dark:bg-dark-700 dark:border-dark-500 absolute right-0 z-20 mt-1 w-40 rounded-md border border-gray-200 bg-white py-1 shadow-lg focus:outline-none">
+        <MenuItem>
+          <button
+            type="button"
+            onClick={onAddGroup}
+            className="dark:text-dark-100 dark:data-focus:bg-dark-600 block w-full px-3 py-2 text-left text-sm text-gray-700 data-focus:bg-gray-100"
+          >
+            Add Group
+          </button>
+        </MenuItem>
+        <MenuItem>
+          <button
+            type="button"
+            onClick={onAddSubGroup}
+            className="dark:text-dark-100 dark:data-focus:bg-dark-600 block w-full px-3 py-2 text-left text-sm text-gray-700 data-focus:bg-gray-100"
+          >
+            Add Sub Group
+          </button>
+        </MenuItem>
+      </MenuItems>
+    </Menu>
+  );
+}
 export default function ItemMasterFormPage() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -97,11 +168,17 @@ export default function ItemMasterFormPage() {
   const [allGroupOptions, setAllGroupOptions] = useState<GroupOptionItem[]>([]);
   const [loadingCategories, setLoadingCategories] = useState(true);
   const [loadingGroups, setLoadingGroups] = useState(true);
-  const [generatingBarcode, setGeneratingBarcode] = useState(false);
+  // const [generatingBarcode, setGeneratingBarcode] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [locationOptions, setLocationOptions] = useState<OptionItem[]>([]);
   const [loadingLocations, setLoadingLocations] = useState(true);
-
+  const [categoryDrawerOpen, setCategoryDrawerOpen] = useState(false);
+  const [locationDrawerOpen, setLocationDrawerOpen] = useState(false);
+  const [uomDrawerOpen, setUomDrawerOpen] = useState(false);
+  const [uomOptions, setUomOptions] = useState<OptionItem[]>([]);
+  const [loadingUoms, setLoadingUoms] = useState(true);
+  const [groupDrawerOpen, setGroupDrawerOpen] = useState(false);
+  const [subGroupDrawerOpen, setSubGroupDrawerOpen] = useState(false);
   const {
     register,
     handleSubmit,
@@ -132,26 +209,151 @@ export default function ItemMasterFormPage() {
   const selectedCategoryId = watch("itemCategoryId");
 
   // ---- Item Category — dynamic from Item Category master ----
+  // ---- Item Category: dynamic from Item Category master ----
+  // ---- Unit / UOM: dynamic from UOM master ----
+  const fetchUoms = async (): Promise<OptionItem[]> => {
+    try {
+      setLoadingUoms(true);
+      const res = await Get("master/uom/list", {}, false); // apni UOM list API
+      const list = res?.data?.data || [];
+      const mapped: OptionItem[] = list.map((u: any) => ({
+        id: String(u.uomId),
+        label: u.uomName,
+      }));
+      setUomOptions(mapped);
+      return mapped;
+    } catch (err) {
+      toasterrormsg("Failed to load units");
+      return [];
+    } finally {
+      setLoadingUoms(false);
+    }
+  };
+
   useEffect(() => {
-    (async () => {
-      try {
-        setLoadingCategories(true);
-        const res = await Get("master/itemcategory/list", {}, false);
-        const list = res?.data?.data || [];
-        setCategoryOptions(
-          list.map((c: any) => ({
-            id: String(c.itemCategoryId),
-            label: c.categoryName,
-            itemCodeType: c.itemCodeType || "manual",
-          })),
-        );
-      } catch (err) {
-        toasterrormsg("Failed to load item categories");
-      } finally {
-        setLoadingCategories(false);
-      }
-    })();
+    fetchUoms();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Drawer se naya UOM save hone par: create -> list refresh -> auto select
+  const handleSaveUom = async (uom: Uom) => {
+    try {
+      const companyId = localStorage.getItem("companyId") || "";
+      const payload = {
+        uomName: uom.uomName,
+        status: uom.status,
+        createdBy: Number(companyId),
+        createdType: "Super Admin",
+      };
+
+      const res = await Post("master/uom/create", payload, false);
+
+      if (res?.data?.status === 400 || res?.data?.success === false) {
+        toasterrormsg(extractErrorMessage(res, "Something went wrong."));
+        return;
+      }
+
+      toastsuccessmsg(extractErrorMessage(res, "Unit created successfully"));
+
+      const list = await fetchUoms();
+      const created = list.find(
+        (u) =>
+          u.label?.trim().toLowerCase() === uom.uomName.trim().toLowerCase(),
+      );
+
+      if (created) {
+        setValue("unitId", created.id, {
+          shouldValidate: true,
+          shouldDirty: true,
+        });
+      }
+    } catch (err: any) {
+      toasterrormsg(
+        extractErrorMessage(
+          err?.response,
+          "Something went wrong. Please try again.",
+        ),
+      );
+    }
+  };
+  const fetchCategories = async (): Promise<CategoryOptionItem[]> => {
+    try {
+      setLoadingCategories(true);
+      const res = await Get("master/itemcategory/list", {}, false);
+      const list = res?.data?.data || [];
+      const mapped: CategoryOptionItem[] = list.map((c: any) => ({
+        id: String(c.itemCategoryId),
+        label: c.categoryName,
+        itemCodeType: c.itemCodeType || "manual",
+      }));
+      setCategoryOptions(mapped);
+      return mapped;
+    } catch (err) {
+      toasterrormsg("Failed to load item categories");
+      return [];
+    } finally {
+      setLoadingCategories(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchCategories();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Drawer se naya category save hone par: create -> list refresh -> auto select
+  const handleSaveCategory = async (cat: ItemCategory) => {
+    try {
+      const companyId = localStorage.getItem("companyId") || "";
+
+      // Sirf Joi schema ke allowed fields
+      const payload = {
+        categoryName: cat.categoryName,
+        status: cat.status,
+        itemCodeType: cat.itemCodeType,
+        prefix: cat.prefix,
+        suffix: cat.suffix,
+        serialNo: cat.serialNo,
+        createdBy: Number(companyId),
+        createdType: "Super Admin",
+      };
+
+      const res = await Post("master/itemcategory/create", payload, false);
+
+      if (res?.data?.status === 400 || res?.data?.success === false) {
+        toasterrormsg(extractErrorMessage(res, "Something went wrong."));
+        return;
+      }
+
+      toastsuccessmsg(
+        extractErrorMessage(res, "Item category created successfully"),
+      );
+
+      const list = await fetchCategories();
+      const created = list.find(
+        (c) =>
+          c.label?.trim().toLowerCase() ===
+          cat.categoryName.trim().toLowerCase(),
+      );
+
+      if (created) {
+        setValue("itemCategoryId", created.id, {
+          shouldValidate: true,
+          shouldDirty: true,
+        });
+        setValue("groupId", "", { shouldValidate: false });
+        clearErrors("groupId");
+        handleCategoryCodeChange(created.id);
+      }
+    } catch (err: any) {
+      toasterrormsg(
+        extractErrorMessage(
+          err?.response,
+          "Something went wrong. Please try again.",
+        ),
+      );
+    }
+  };
 
   // ---- Group — dynamic from Item Group master (poori list, category ke saath) ----
   // useEffect(() => {
@@ -176,51 +378,219 @@ export default function ItemMasterFormPage() {
   //   })();
   // }, []);
   // ---- Group + Sub Group — main groups aur sub groups dono ----
+  // ---- Group + Sub Group: main groups aur sub groups dono ----
+  const fetchGroups = async (): Promise<GroupOptionItem[]> => {
+    try {
+      setLoadingGroups(true);
+      const res = await Get("master/subgroup/parents", {}, false);
+      const list = res?.data?.data || [];
+      const mapped: GroupOptionItem[] = list.map((g: any) => ({
+        id: String(g.id), // "G-1" ya "S-3"
+        label: g.label,
+        itemCategoryId:
+          g.itemCategoryId != null ? String(g.itemCategoryId) : "",
+        groupId: String(g.groupId),
+        subGroupId: g.parentSubGroupId ? String(g.parentSubGroupId) : "",
+      }));
+      setAllGroupOptions(mapped);
+      return mapped;
+    } catch (err) {
+      toasterrormsg("Failed to load groups");
+      return [];
+    } finally {
+      setLoadingGroups(false);
+    }
+  };
+
   useEffect(() => {
-    (async () => {
-      try {
-        setLoadingGroups(true);
-        const res = await Get("master/subgroup/parents", {}, false);
-        const list = res?.data?.data || [];
-        setAllGroupOptions(
-          list.map((g: any) => ({
-            id: String(g.id), // "G-1" (main group) ya "S-3" (sub group)
-            label: g.label,
-            itemCategoryId:
-              g.itemCategoryId != null ? String(g.itemCategoryId) : "",
-            groupId: String(g.groupId),
-            subGroupId: g.parentSubGroupId ? String(g.parentSubGroupId) : "",
-          })),
-        );
-      } catch (err) {
-        toasterrormsg("Failed to load groups");
-      } finally {
-        setLoadingGroups(false);
-      }
-    })();
+    fetchGroups();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Drawer me category pehle se bhari dikhe, isliye prefill objects
+  const groupDrawerValue = useMemo(
+    () =>
+      ({
+        id: "",
+        itemCategoryId: selectedCategoryId || "",
+        groupName: "",
+        status: "active",
+      }) as ItemGroup,
+    [selectedCategoryId],
+  );
+
+  const subGroupDrawerValue = useMemo(
+    () =>
+      ({
+        id: "",
+        itemCategoryId: selectedCategoryId || "",
+        groupId: "",
+        parentSubGroupId: "",
+        subGroupName: "",
+        status: "active",
+      }) as SubGroup,
+    [selectedCategoryId],
+  );
+
+  // Naya group/sub group banne ke baad list refresh + auto select
+  const selectCreatedGroup = async (prefix: "G-" | "S-", name: string) => {
+    const list = await fetchGroups();
+    const target = name.trim().toLowerCase();
+    const created = list.find(
+      (g) =>
+        g.id.startsWith(prefix) &&
+        g.label?.trim().toLowerCase().includes(target),
+    );
+    if (!created) return;
+
+    // Drawer me alag category choose hui ho to form ki category bhi badlo
+    if (created.itemCategoryId !== selectedCategoryId) {
+      setValue("itemCategoryId", created.itemCategoryId, {
+        shouldValidate: true,
+        shouldDirty: true,
+      });
+      handleCategoryCodeChange(created.itemCategoryId);
+    }
+    setValue("groupId", created.id, {
+      shouldValidate: true,
+      shouldDirty: true,
+    });
+  };
+
+  const handleSaveGroup = async (g: ItemGroup) => {
+    try {
+      const companyId = localStorage.getItem("companyId") || "";
+      const res = await Post(
+        "master/itemgroup/create",
+        {
+          itemCategoryId: Number(g.itemCategoryId),
+          groupName: g.groupName,
+          status: g.status,
+          createdBy: Number(companyId),
+          createdType: "Super Admin",
+        },
+        false,
+      );
+      if (res?.data?.status === 400 || res?.data?.success === false) {
+        toasterrormsg(extractErrorMessage(res, "Something went wrong."));
+        return;
+      }
+      toastsuccessmsg(extractErrorMessage(res, "Group created successfully"));
+      await selectCreatedGroup("G-", g.groupName);
+    } catch (err: any) {
+      toasterrormsg(
+        extractErrorMessage(
+          err?.response,
+          "Something went wrong. Please try again.",
+        ),
+      );
+    }
+  };
+
+  const handleSaveSubGroup = async (s: SubGroup) => {
+    try {
+      const companyId = localStorage.getItem("companyId") || "";
+      const res = await Post(
+        "master/subgroup/create",
+        {
+          itemCategoryId: Number(s.itemCategoryId),
+          groupId: Number(s.groupId),
+          parentSubGroupId: s.parentSubGroupId
+            ? Number(s.parentSubGroupId)
+            : null,
+          subGroupName: s.subGroupName,
+          status: s.status,
+          createdBy: Number(companyId),
+          createdType: "Super Admin",
+        },
+        false,
+      );
+      if (res?.data?.status === 400 || res?.data?.success === false) {
+        toasterrormsg(extractErrorMessage(res, "Something went wrong."));
+        return;
+      }
+      toastsuccessmsg(
+        extractErrorMessage(res, "Sub group created successfully"),
+      );
+      await selectCreatedGroup("S-", s.subGroupName);
+    } catch (err: any) {
+      toasterrormsg(
+        extractErrorMessage(
+          err?.response,
+          "Something went wrong. Please try again.",
+        ),
+      );
+    }
+  };
   // ---- Location — dynamic from Location Master ----
+  // ---- Location: dynamic from Location Master ----
+  const fetchLocations = async (): Promise<OptionItem[]> => {
+    try {
+      setLoadingLocations(true);
+      const res = await Get("master/location/list", {}, false);
+      const list = res?.data?.data || [];
+      const mapped: OptionItem[] = list.map((location: any) => ({
+        id: String(location.locationId),
+        label: location.locationName,
+      }));
+      setLocationOptions(mapped);
+      return mapped;
+    } catch (err) {
+      toasterrormsg("Failed to load locations");
+      return [];
+    } finally {
+      setLoadingLocations(false);
+    }
+  };
+
   useEffect(() => {
-    (async () => {
-      try {
-        setLoadingLocations(true);
-
-        const res = await Get("master/location/list", {}, false);
-        const list = res?.data?.data || [];
-
-        setLocationOptions(
-          list.map((location: any) => ({
-            id: String(location.locationId),
-            label: location.locationName,
-          })),
-        );
-      } catch (err) {
-        toasterrormsg("Failed to load locations");
-      } finally {
-        setLoadingLocations(false);
-      }
-    })();
+    fetchLocations();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Drawer se naya location save hone par: create -> list refresh -> auto select
+  const handleSaveLocation = async (loc: Location) => {
+    try {
+      // Spread mat karo, sirf zaroori fields bhejo
+      const payload = {
+        locationCode: loc.locationCode,
+        locationName: loc.locationName,
+        status: loc.status,
+      };
+
+      const res = await Post("master/location/create", payload, false);
+
+      if (res?.data?.status === 400 || res?.data?.success === false) {
+        toasterrormsg(extractErrorMessage(res, "Something went wrong."));
+        return;
+      }
+
+      toastsuccessmsg(
+        extractErrorMessage(res, "Location created successfully"),
+      );
+
+      const list = await fetchLocations();
+      const created = list.find(
+        (l) =>
+          l.label?.trim().toLowerCase() ===
+          loc.locationName.trim().toLowerCase(),
+      );
+
+      if (created) {
+        setValue("itemLocation", created.id, {
+          shouldValidate: true,
+          shouldDirty: true,
+        });
+      }
+    } catch (err: any) {
+      toasterrormsg(
+        extractErrorMessage(
+          err?.response,
+          "Something went wrong. Please try again.",
+        ),
+      );
+    }
+  };
 
   // ---- Selected category ke hisab se groups filter ----
   const filteredGroupOptions = useMemo(() => {
@@ -254,7 +624,7 @@ export default function ItemMasterFormPage() {
                 ? `G-${item.groupId}`
                 : "",
 
-            unit: item.unit || "",
+            unitId: item.unitId ? String(item.unitId) : "",
             taxSlab: item.taxSlab || "",
             openingStock:
               item.openingStock != null ? String(item.openingStock) : "",
@@ -459,6 +829,7 @@ export default function ItemMasterFormPage() {
 
       const payload = {
         ...formData,
+          unitId: Number(data.unitId),
         itemCategoryId: Number(data.itemCategoryId),
         groupId: Number(selectedGroup?.groupId),
         subGroupId: selectedGroup?.subGroupId
@@ -562,66 +933,81 @@ export default function ItemMasterFormPage() {
                 Basic Information
               </h3>
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                <Controller
-                  control={control}
-                  name="itemCategoryId"
-                  rules={{ required: "Item category is required" }}
-                  render={({ field: { value, onChange } }) => (
-                    <Combobox
-                      data={categoryOptions}
-                      value={
-                        categoryOptions.find((item) => item.id === value) ||
-                        null
-                      }
-                      onChange={(item: any) => {
-                        onChange(item.id);
-                        // Category badalte hi purani Group selection clear karo
-                        setValue("groupId", "", { shouldValidate: false });
-                        clearErrors("groupId");
-                        handleCategoryCodeChange(item.id);
-                      }}
-                      label="Item Category"
-                      placeholder={
-                        loadingCategories
-                          ? "Loading..."
-                          : "Select item category"
-                      }
-                      displayField="label"
-                      error={errors.itemCategoryId?.message}
-                      searchFields={["label"]}
+                <div className="flex items-start gap-2">
+                  <div className="min-w-0 flex-1">
+                    <Controller
+                      control={control}
+                      name="itemCategoryId"
+                      rules={{ required: "Item category is required" }}
+                      render={({ field: { value, onChange } }) => (
+                        <Combobox
+                          data={categoryOptions}
+                          value={
+                            categoryOptions.find((item) => item.id === value) ||
+                            null
+                          }
+                          onChange={(item: any) => {
+                            onChange(item.id);
+                            setValue("groupId", "", { shouldValidate: false });
+                            clearErrors("groupId");
+                            handleCategoryCodeChange(item.id);
+                          }}
+                          label="Item Category"
+                          placeholder={
+                            loadingCategories
+                              ? "Loading..."
+                              : "Select item category"
+                          }
+                          displayField="label"
+                          error={errors.itemCategoryId?.message}
+                          searchFields={["label"]}
+                        />
+                      )}
                     />
-                  )}
-                />
-                <Controller
-                  control={control}
-                  name="groupId"
-                  rules={{ required: "Group is required" }}
-                  render={({ field: { value, onChange } }) => (
-                    <Combobox
-                      data={filteredGroupOptions}
-                      value={
-                        filteredGroupOptions.find(
-                          (item) => item.id === value,
-                        ) || null
-                      }
-                      onChange={(item: any) => onChange(item.id)}
-                      label="Group"
-                      placeholder={
-                        !selectedCategoryId
-                          ? "Select item category first"
-                          : loadingGroups
-                            ? "Loading..."
-                            : filteredGroupOptions.length === 0
-                              ? "No groups in this category"
-                              : "Select group"
-                      }
-                      displayField="label"
-                      error={errors.groupId?.message}
-                      searchFields={["label"]}
-                      disabled={!selectedCategoryId || loadingGroups}
+                  </div>
+                  <AddMasterButton
+                    title="Add Item Category"
+                    onClick={() => setCategoryDrawerOpen(true)}
+                  />
+                </div>
+                <div className="flex items-start gap-2">
+                  <div className="min-w-0 flex-1">
+                    <Controller
+                      control={control}
+                      name="groupId"
+                      rules={{ required: "Group is required" }}
+                      render={({ field: { value, onChange } }) => (
+                        <Combobox
+                          data={filteredGroupOptions}
+                          value={
+                            filteredGroupOptions.find(
+                              (item) => item.id === value,
+                            ) || null
+                          }
+                          onChange={(item: any) => onChange(item.id)}
+                          label="Group"
+                          placeholder={
+                            !selectedCategoryId
+                              ? "Select item category first"
+                              : loadingGroups
+                                ? "Loading..."
+                                : filteredGroupOptions.length === 0
+                                  ? "No groups in this category"
+                                  : "Select group"
+                          }
+                          displayField="label"
+                          error={errors.groupId?.message}
+                          searchFields={["label"]}
+                          disabled={!selectedCategoryId || loadingGroups}
+                        />
+                      )}
                     />
-                  )}
-                />
+                  </div>
+                  <AddGroupMenu
+                    onAddGroup={() => setGroupDrawerOpen(true)}
+                    onAddSubGroup={() => setSubGroupDrawerOpen(true)}
+                  />
+                </div>
                 <Input
                   {...register("itemCode", {
                     required: "Item code is required",
@@ -685,59 +1071,74 @@ export default function ItemMasterFormPage() {
                   error={errors.hsnCode?.message}
                 />
 
-                <Controller
-                  control={control}
-                  name="itemLocation"
-                  rules={{ required: "Item location is required" }}
-                  render={({ field: { value, onChange } }) => (
-                    <Combobox
-                      data={locationOptions}
-                      value={
-                        locationOptions.find((item) => item.id === value) ||
-                        null
-                      }
-                      onChange={(item: any) => {
-                        onChange(item?.id || "");
-                      }}
-                      label="Item Location"
-                      placeholder={
-                        loadingLocations
-                          ? "Loading locations..."
-                          : locationOptions.length === 0
-                            ? "No locations available"
-                            : "Select location"
-                      }
-                      displayField="label"
-                      error={errors.itemLocation?.message}
-                      searchFields={["label"]}
+                <div className="flex items-start gap-2">
+                  <div className="min-w-0 flex-1">
+                    <Controller
+                      control={control}
+                      name="itemLocation"
+                      rules={{ required: "Item location is required" }}
+                      render={({ field: { value, onChange } }) => (
+                        <Combobox
+                          data={locationOptions}
+                          value={
+                            locationOptions.find((item) => item.id === value) ||
+                            null
+                          }
+                          onChange={(item: any) => onChange(item?.id || "")}
+                          label="Item Location"
+                          placeholder={
+                            loadingLocations
+                              ? "Loading locations..."
+                              : locationOptions.length === 0
+                                ? "No locations available"
+                                : "Select location"
+                          }
+                          displayField="label"
+                          error={errors.itemLocation?.message}
+                          searchFields={["label"]}
+                        />
+                      )}
                     />
-                  )}
-                />
+                  </div>
+                  <AddMasterButton
+                    title="Add Location"
+                    onClick={() => setLocationDrawerOpen(true)}
+                  />
+                </div>
 
                 {/* Item Category — dynamic */}
 
                 {/* Group — sirf selected category ke groups, category select na ho to disabled */}
 
-                <Controller
-                  control={control}
-                  name="unit"
-                  rules={{ required: "Unit is required" }}
-                  render={({ field: { value, onChange, ...rest } }) => (
-                    <Listbox
-                      data={uomOptions}
-                      value={
-                        uomOptions.find((item) => item.id === value) || null
-                      }
-                      onChange={(item) => onChange(item.id)}
-                      label="Unit / UOM"
-                      placeholder="Select unit"
-                      displayField="label"
-                      error={errors.unit?.message}
-                      {...rest}
+                <div className="flex items-start gap-2">
+                  <div className="min-w-0 flex-1">
+                    <Controller
+                      control={control}
+                      name="unitId"
+                      rules={{ required: "Unit is required" }}
+                      render={({ field: { value, onChange } }) => (
+                        <Combobox
+                          data={uomOptions}
+                          value={
+                            uomOptions.find((item) => item.id === value) || null
+                          }
+                          onChange={(item: any) => onChange(item?.id || "")}
+                          label="Unit / UOM"
+                          placeholder={
+                            loadingUoms ? "Loading..." : "Select unit"
+                          }
+                          displayField="label"
+                          error={errors.unitId?.message}
+                          searchFields={["label"]}
+                        />
+                      )}
                     />
-                  )}
-                />
-
+                  </div>
+                  <AddMasterButton
+                    title="Add Unit"
+                    onClick={() => setUomDrawerOpen(true)}
+                  />
+                </div>
                 <Input
                   {...register("thickness", {
                     min: {
@@ -1027,6 +1428,38 @@ export default function ItemMasterFormPage() {
             </div>
           </Card>
         </form>
+        <ItemCategoryDrawer
+          isOpen={categoryDrawerOpen}
+          close={() => setCategoryDrawerOpen(false)}
+          itemCategory={null}
+          onSave={handleSaveCategory}
+        />
+        <LocationDrawer
+          isOpen={locationDrawerOpen}
+          close={() => setLocationDrawerOpen(false)}
+          location={null}
+          onSave={handleSaveLocation}
+        />
+        <UomDrawer
+          isOpen={uomDrawerOpen}
+          close={() => setUomDrawerOpen(false)}
+          uom={null}
+          onSave={handleSaveUom}
+        />
+        <ItemGroupDrawer
+          isOpen={groupDrawerOpen}
+          close={() => setGroupDrawerOpen(false)}
+          itemGroup={groupDrawerValue}
+          onSave={handleSaveGroup}
+          categoryOptions={categoryOptions}
+        />
+
+        <SubGroupDrawer
+          isOpen={subGroupDrawerOpen}
+          close={() => setSubGroupDrawerOpen(false)}
+          subGroup={subGroupDrawerValue}
+          onSave={handleSaveSubGroup}
+        />
       </div>
     </Page>
   );

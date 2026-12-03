@@ -15,7 +15,6 @@ import { Get } from "@/ApiHelper";
 import { statusOptions } from "../shared/constants";
 import { ItemGroup } from "./data";
 
-
 interface OptionItem {
   id: string;
   label: string;
@@ -26,6 +25,7 @@ interface ItemGroupDrawerProps {
   close: () => void;
   itemGroup: ItemGroup | null;
   onSave: (itemGroup: ItemGroup) => void;
+  categoryOptions?: OptionItem[]; // optional: form se aaye to wahi use hogi
 }
 
 export function ItemGroupDrawer({
@@ -33,12 +33,16 @@ export function ItemGroupDrawer({
   close,
   itemGroup,
   onSave,
+  categoryOptions: externalCategories,
 }: ItemGroupDrawerProps) {
   const isEdit = Boolean(itemGroup?.id);
   const [checkingName, setCheckingName] = useState(false);
-  const [categoryOptions, setCategoryOptions] = useState<OptionItem[]>([]);
-  const [loadingCategories, setLoadingCategories] = useState(true);
-  
+  const [fetchedCategories, setFetchedCategories] = useState<OptionItem[]>([]);
+  const [loadingFetched, setLoadingFetched] = useState(true);
+
+  // Prop mile to wahi use karo, warna apni fetched list
+  const categoryOptions = externalCategories ?? fetchedCategories;
+  const loadingCategories = externalCategories ? false : loadingFetched;
 
   const {
     register,
@@ -52,26 +56,28 @@ export function ItemGroupDrawer({
     values: itemGroup || undefined,
   });
 
-  // ---- Item Category — dynamic from Item Category master ----
+  // ---- Item Category: drawer khulte hi fresh laao (prop na mile tab) ----
   useEffect(() => {
+    if (!isOpen || externalCategories) return;
+
     (async () => {
       try {
-        setLoadingCategories(true);
+        setLoadingFetched(true);
         const res = await Get("master/itemcategory/list", {}, false);
         const list = res?.data?.data || [];
-        setCategoryOptions(
+        setFetchedCategories(
           list.map((c: any) => ({
             id: String(c.itemCategoryId),
             label: c.categoryName,
-          }))
+          })),
         );
       } catch (error) {
         // silently ignore, dropdown will just stay empty
       } finally {
-        setLoadingCategories(false);
+        setLoadingFetched(false);
       }
     })();
-  }, []);
+  }, [isOpen, externalCategories]);
 
   const handleClose = () => {
     reset();
@@ -91,7 +97,7 @@ export function ItemGroupDrawer({
           (item) =>
             item.groupName?.trim().toLowerCase() ===
               name.trim().toLowerCase() &&
-            String(item.itemGroupId) !== String(itemGroup?.id || "")
+            String(item.itemGroupId) !== String(itemGroup?.id || ""),
         );
         return !isTaken;
       }
@@ -143,7 +149,7 @@ export function ItemGroupDrawer({
           className="dark:bg-dark-700 fixed top-0 right-0 flex h-full w-full max-w-md transform-gpu flex-col bg-white transition-transform duration-200"
         >
           {/* Header */}
-          <div className="flex items-center justify-between border-b border-gray-200 px-4 py-4 dark:border-dark-500 sm:px-5 bg-primary-600">
+          <div className="dark:border-dark-500 bg-primary-600 flex items-center justify-between border-b border-gray-200 px-4 py-4 sm:px-5">
             <h3 className="dark:text-dark-50 text-lg font-semibold text-white">
               {isEdit ? "Edit Item Group" : "Create Item Group"}
             </h3>
@@ -162,8 +168,7 @@ export function ItemGroupDrawer({
             className="flex grow flex-col overflow-hidden"
           >
             <div className="hide-scrollbar grow space-y-4 overflow-y-auto px-4 py-4 sm:px-5">
-
-              {/* Item Category — dynamic */}
+              {/* Item Category: dynamic */}
               <Controller
                 control={control}
                 name="itemCategoryId"
@@ -171,17 +176,21 @@ export function ItemGroupDrawer({
                 render={({ field: { value, onChange } }) => (
                   <Combobox
                     data={categoryOptions}
-                    value={categoryOptions.find((item) => item.id === value) || null}
+                    value={
+                      categoryOptions.find((item) => item.id === value) || null
+                    }
                     onChange={(item: any) => onChange(item.id)}
                     label="Item Category"
-                    placeholder={loadingCategories ? "Loading..." : "Select item category"}
+                    placeholder={
+                      loadingCategories ? "Loading..." : "Select item category"
+                    }
                     displayField="label"
                     error={errors.itemCategoryId?.message}
                     searchFields={["label"]}
                   />
                 )}
               />
-              
+
               {/* Item Group Name */}
               <Input
                 {...register("groupName", {
@@ -217,7 +226,7 @@ export function ItemGroupDrawer({
             </div>
 
             {/* Footer */}
-            <div className="flex justify-end gap-3 border-t border-gray-200 px-4 py-4 dark:border-dark-500 sm:px-5">
+            <div className="dark:border-dark-500 flex justify-end gap-3 border-t border-gray-200 px-4 py-4 sm:px-5">
               <Button type="button" onClick={handleClose}>
                 Cancel
               </Button>
