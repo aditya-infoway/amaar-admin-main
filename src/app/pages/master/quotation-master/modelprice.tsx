@@ -249,11 +249,25 @@ export default function ModelPrice() {
 
       const d = res?.data?.data;
       if (d) {
-        if (d.weight == null && d.rate == null && res?.data?.message) {
+        if (
+          type !== "Quotation" &&
+          d.weight == null &&
+          d.rate == null &&
+          res?.data?.message
+        ) {
           toasterrormsg(res.data.message);
         }
+        // Quotation type me weight na ho (null / 0) to default 1
+        const rawWeight = d.weight != null ? Number(d.weight) : 0;
+        const finalWeight =
+          type === "Quotation" && (!rawWeight || rawWeight <= 0)
+            ? "1"
+            : d.weight != null
+              ? String(d.weight)
+              : "";
+
         return {
-          weight: d.weight != null ? String(d.weight) : "",
+          weight: finalWeight,
           rate: d.rate != null ? String(d.rate) : "",
         };
       }

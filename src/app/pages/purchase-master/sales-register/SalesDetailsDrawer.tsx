@@ -60,12 +60,19 @@ interface SalesDetail {
   grandTotal: number;
   status: string;
   items: SalesDetailItem[];
+  shippingAddressType: string;
+  shippingCountry: string;
+  shippingState: string;
+  shippingCity: string;
+  shippingDescription: string;
 }
 
 function InfoRow({ label, value }: { label: string; value: any }) {
   return (
     <div className="flex justify-between gap-3 border-b border-gray-100 py-2 last:border-0 dark:border-gray-700">
-      <span className="shrink-0 text-sm text-gray-500 dark:text-gray-400">{label}</span>
+      <span className="shrink-0 text-sm text-gray-500 dark:text-gray-400">
+        {label}
+      </span>
       <span className="min-w-0 text-right text-sm font-medium wrap-break-word text-gray-800 dark:text-gray-100">
         {value || "—"}
       </span>
@@ -115,17 +122,17 @@ export function SalesDetailsDrawer({
   return (
     <>
       {open && (
-        <div className="fixed inset-0 z-40 bg-black/40" onClick={onClose} />
+        <div className="fixed inset-0 z-99 bg-black/40" onClick={onClose} />
       )}
-    <div
-  className={
-    "fixed top-0 right-0 z-50 flex h-full w-full max-w-full flex-col bg-white shadow-2xl transition-transform duration-300 lg:w-[70%] dark:bg-gray-800 " +
-    (open ? "translate-x-0" : "translate-x-full")
-  }
->
+      <div
+        className={
+          "fixed top-0 right-0 z-100 flex h-full w-full max-w-full flex-col bg-white shadow-2xl transition-transform duration-300 lg:w-[70%] dark:bg-gray-800 " +
+          (open ? "translate-x-0" : "translate-x-full")
+        }
+      >
         {/* Header */}
         <div className="bg-primary-600 flex shrink-0 items-center justify-between px-5 py-4 text-white">
-          <h3 className="min-w-0 truncatetext-base font-bold">
+          <h3 className="truncatetext-base min-w-0 font-bold">
             Sales Details
             {data?.salesInvoiceNo ? ` — ${data.salesInvoiceNo}` : ""}
           </h3>
@@ -151,9 +158,11 @@ export function SalesDetailsDrawer({
         </div>
 
         {/* Body */}
-        <div className="min-w-0  flex-1 space-y-5 overflow-y-auto p-5">
+        <div className="min-w-0 flex-1 space-y-5 overflow-y-auto p-5">
           {loading ? (
-            <p className="py-10 text-center text-sm text-gray-400">Loading...</p>
+            <p className="py-10 text-center text-sm text-gray-400">
+              Loading...
+            </p>
           ) : !data ? (
             <p className="py-10 text-center text-sm text-gray-400">
               No details found.
@@ -166,7 +175,10 @@ export function SalesDetailsDrawer({
                   <h4 className="mb-2 text-xs font-bold tracking-wider text-gray-500 uppercase dark:text-gray-400">
                     Sales Information
                   </h4>
-                  <InfoRow label="Sales Invoice No." value={data.salesInvoiceNo} />
+                  <InfoRow
+                    label="Sales Invoice No."
+                    value={data.salesInvoiceNo}
+                  />
                   <InfoRow label="Sales Order No." value={data.salesOrderNo} />
                   <InfoRow label="Sales Date" value={data.salesDate} />
                   <InfoRow label="Terms" value={data.terms} />
@@ -187,6 +199,19 @@ export function SalesDetailsDrawer({
                   <InfoRow label="Party Name" value={data.partyName} />
                   <InfoRow label="Mobile" value={data.partyMobile} />
                   <InfoRow label="Address" value={data.partyAddress} />
+                  {data.shippingAddressType === "manual" && (
+                    <InfoRow
+                      label="Shipping Address"
+                      value={[
+                        data.shippingDescription,
+                        data.shippingCity,
+                        data.shippingState,
+                        data.shippingCountry,
+                      ]
+                        .filter(Boolean)
+                        .join(", ")}
+                    />
+                  )}
                 </div>
               </div>
 
@@ -301,8 +326,12 @@ export function SalesDetailsDrawer({
                     Summary
                   </h4>
                   <InfoRow label="Sub Total" value={INR(data.subTotal)} />
-                  <InfoRow label="Taxable Amt" value={INR(data.taxableAmount)} />
-                  {Number(data.cgstAmount) > 0 || Number(data.sgstAmount) > 0 ? (
+                  <InfoRow
+                    label="Taxable Amt"
+                    value={INR(data.taxableAmount)}
+                  />
+                  {Number(data.cgstAmount) > 0 ||
+                  Number(data.sgstAmount) > 0 ? (
                     <>
                       <InfoRow label="CGST" value={INR(data.cgstAmount)} />
                       <InfoRow label="SGST" value={INR(data.sgstAmount)} />

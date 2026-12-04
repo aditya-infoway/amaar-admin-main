@@ -108,6 +108,14 @@ export default function SignIn() {
           roleName: result.roleName ?? "",
           department: result.department ?? "",
           email: result.email ?? data.email,
+          // naye
+          loginType: result.loginType ?? "ROLE",
+          processId: String(result.processId ?? ""),
+          processName: result.processName ?? "",
+          subProcessId: String(result.subProcessId ?? ""),
+          subProcessName: result.subProcessName ?? "",
+          latitude: String(latitude ?? ""),
+          longitude: String(longitude ?? ""),
         }).toString();
 
         window.location.href = `${base}/auth-bridge?${qs}`;

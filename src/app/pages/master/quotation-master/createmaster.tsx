@@ -20,7 +20,7 @@ import {
   TransitionChild,
 } from "@headlessui/react";
 import { Combobox } from "@/components/shared/form/StyledCombobox";
-import MultiSelect from "@/components/shared/form/MultiSelect";
+// import MultiSelect from "@/components/shared/form/MultiSelect"; // Actual Item hidden
 import { Fragment } from "react";
 import {
   Get,
@@ -43,12 +43,13 @@ interface MultiSelectOption {
   weight: number;
 }
 
-interface ItemMasterItem {
-  itemId: number;
-  itemName: string;
-  categoryName: string;
-  [key: string]: any;
-}
+// Actual Item hidden - ItemMasterItem ab use nahi ho raha
+// interface ItemMasterItem {
+//   itemId: number;
+//   itemName: string;
+//   categoryName: string;
+//   [key: string]: any;
+// }
 
 // ─── MAIN COMPONENT ─────────────────────────────────────────────────────────
 
@@ -64,7 +65,8 @@ export default function CreateMaster() {
   const [codeExists, setCodeExists] = useState(false);
   const [checkingCode, setCheckingCode] = useState(false);
 
-  const [itemMasterData, setItemMasterData] = useState<ItemMasterItem[]>([]);
+  // Actual Item hidden - item master data ki ab zarurat nahi
+  // const [itemMasterData, setItemMasterData] = useState<ItemMasterItem[]>([]);
   const [itemCategoryData, setItemCategoryData] = useState<any[]>([]);
 
   // ─── FORM STATE ──────────────────────────────────────────────────────────
@@ -72,7 +74,7 @@ export default function CreateMaster() {
   const [formData, setFormData] = useState<{
     type: string;
     description: string;
-    actualItem: MultiSelectOption[];
+    actualItem: MultiSelectOption[]; // Actual Item hidden, hamesha empty rahega
     code: string;
     totalWeight: string;
   }>({
@@ -145,40 +147,45 @@ export default function CreateMaster() {
   const handleOpenEditDrawer = (item: CreateMasterItem) => {
     setEditing(item);
 
-    const selectedItems: MultiSelectOption[] = Array.isArray(item.actualItem)
-      ? (item.actualItem
-          .map((selected: any) => {
-            const itemId = String(selected?.id ?? selected?.itemId ?? selected);
-
-            const masterItem = itemMasterData.find(
-              (master: ItemMasterItem) => String(master.itemId) === itemId,
-            );
-
-            if (!masterItem) {
-              return null;
-            }
-
-            return {
-              id: String(masterItem.itemId),
-              name: masterItem.itemName,
-              weight: Number(masterItem.weight ?? 0),
-            };
-          })
-          .filter(Boolean) as MultiSelectOption[])
-      : [];
-
-    // Always calculate weight from selected actual items
-    const calculatedWeight = selectedItems.reduce(
-      (total, selected) => total + Number(selected.weight || 0),
-      0,
-    );
+    // ── Actual Item hidden: pehle selected items master se map hote the ──
+    // const selectedItems: MultiSelectOption[] = Array.isArray(item.actualItem)
+    //   ? (item.actualItem
+    //       .map((selected: any) => {
+    //         const itemId = String(selected?.id ?? selected?.itemId ?? selected);
+    //
+    //         const masterItem = itemMasterData.find(
+    //           (master: ItemMasterItem) => String(master.itemId) === itemId,
+    //         );
+    //
+    //         if (!masterItem) {
+    //           return null;
+    //         }
+    //
+    //         return {
+    //           id: String(masterItem.itemId),
+    //           name: masterItem.itemName,
+    //           weight: Number(masterItem.weight ?? 0),
+    //         };
+    //       })
+    //       .filter(Boolean) as MultiSelectOption[])
+    //   : [];
+    //
+    // // Always calculate weight from selected actual items
+    // const calculatedWeight = selectedItems.reduce(
+    //   (total, selected) => total + Number(selected.weight || 0),
+    //   0,
+    // );
 
     setFormData({
       type: String(item.type ?? ""),
       description: String(item.description ?? ""),
-      actualItem: selectedItems,
+      actualItem: [],
       code: String(item.code ?? ""),
-      totalWeight: String(calculatedWeight),
+      // Total Weight ab manual + optional hai, saved value hi dikhao
+      totalWeight:
+        item.totalWeight === null || item.totalWeight === undefined
+          ? ""
+          : String(item.totalWeight),
     });
 
     // Existing code is allowed while editing.
@@ -205,10 +212,11 @@ export default function CreateMaster() {
         return;
       }
 
-      if (formData.actualItem.length === 0) {
-        toasterrormsg("Actual Item is required");
-        return;
-      }
+      // Actual Item hidden - ab required nahi
+      // if (formData.actualItem.length === 0) {
+      //   toasterrormsg("Actual Item is required");
+      //   return;
+      // }
 
       if (!formData.code.trim()) {
         toasterrormsg("Code is required");
@@ -225,14 +233,11 @@ export default function CreateMaster() {
         return;
       }
 
-  
-      // Calculate weight again before saving.
-      const totalWeight = formData.actualItem.reduce(
-        (total, item) => total + Number(item.weight || 0),
-        0,
-      );
+      // Total Weight optional hai: khali ho to 0 jayega,
+      // value ho to valid (non-negative) number honi chahiye.
+      const weightInput = formData.totalWeight.trim();
+      const totalWeight = weightInput === "" ? 0 : Number(weightInput);
 
-      // 0 is allowed now. Only block invalid / negative values.
       if (Number.isNaN(totalWeight) || totalWeight < 0) {
         toasterrormsg("Total Weight must be a valid number");
         return;
@@ -246,12 +251,13 @@ export default function CreateMaster() {
         type: formData.type.trim(),
         description: formData.description.trim(),
 
-        // Send only the required item information
-        actualItem: formData.actualItem.map((item) => ({
-          id: item.id,
-          name: item.name,
-          weight: Number(item.weight || 0),
-        })),
+        // Actual Item hidden - backend ko empty array bhej rahe hain
+        // actualItem: formData.actualItem.map((item) => ({
+        //   id: item.id,
+        //   name: item.name,
+        //   weight: Number(item.weight || 0),
+        // })),
+        actualItem: [],
 
         code: formData.code.trim(),
 
@@ -393,25 +399,26 @@ export default function CreateMaster() {
     }
   };
 
-  const fetchItemMasterList = async () => {
-    try {
-      const response = await Get("master/itemmaster/list", {}, false);
-
-      if (response?.data?.status === 200 || response?.data?.success) {
-        const data = response?.data?.data || [];
-        setItemMasterData(data);
-      } else {
-        toasterrormsg(
-          response?.data?.message || "Failed to fetch Item Master list",
-        );
-      }
-    } catch (error: any) {
-      console.error("Item Master list error:", error);
-      toasterrormsg(
-        error?.response?.data?.message || "Failed to fetch Item Master list",
-      );
-    }
-  };
+  // Actual Item hidden - item master list ab fetch nahi karni
+  // const fetchItemMasterList = async () => {
+  //   try {
+  //     const response = await Get("master/itemmaster/list", {}, false);
+  //
+  //     if (response?.data?.status === 200 || response?.data?.success) {
+  //       const data = response?.data?.data || [];
+  //       setItemMasterData(data);
+  //     } else {
+  //       toasterrormsg(
+  //         response?.data?.message || "Failed to fetch Item Master list",
+  //       );
+  //     }
+  //   } catch (error: any) {
+  //     console.error("Item Master list error:", error);
+  //     toasterrormsg(
+  //       error?.response?.data?.message || "Failed to fetch Item Master list",
+  //     );
+  //   }
+  // };
 
   const fetchItemCategoryList = async () => {
     try {
@@ -435,7 +442,7 @@ export default function CreateMaster() {
 
   useEffect(() => {
     fetchCreateMasterList();
-    fetchItemMasterList();
+    // fetchItemMasterList(); // Actual Item hidden
     fetchItemCategoryList();
   }, []);
 
@@ -512,37 +519,32 @@ export default function CreateMaster() {
 
   // ─── FORM OPTIONS ─────────────────────────────────────────────────────────
 
-  const actualItemOptions: MultiSelectOption[] = itemMasterData
-    .filter((item) => {
-      if (!formData.type) return false;
+  // Actual Item hidden - options ab nahi chahiye
+  // const actualItemOptions: MultiSelectOption[] = itemMasterData
+  //   .filter((item) => {
+  //     if (!formData.type) return false;
+  //
+  //     const itemCategory = String(item.categoryName ?? "")
+  //       .trim()
+  //       .toLowerCase();
+  //
+  //     const selectedType = String(formData.type ?? "")
+  //       .trim()
+  //       .toLowerCase();
+  //
+  //     return itemCategory === selectedType;
+  //   })
+  //   .map((item) => ({
+  //     id: String(item.itemId),
+  //     name: item.itemName,
+  //     weight: Number(item.weight ?? 0),
+  //   }));
 
-      const itemCategory = String(item.categoryName ?? "")
-        .trim()
-        .toLowerCase();
-
-      const selectedType = String(formData.type ?? "")
-        .trim()
-        .toLowerCase();
-
-      return itemCategory === selectedType;
-    })
-    .map((item) => ({
-      id: String(item.itemId),
-      name: item.itemName,
-      weight: Number(item.weight ?? 0),
-    }));
-
-  const typeOptions = itemCategoryData
-    .filter(
-      (item) =>
-        String(item.categoryType ?? "")
-          .trim()
-          .toLowerCase() === "default",
-    )
-    .map((item) => ({
-      id: String(item.itemCategoryId),
-      name: item.categoryName,
-    }));
+  // Sabhi categories (default + manual)
+  const typeOptions = itemCategoryData.map((item) => ({
+    id: String(item.itemCategoryId),
+    name: item.categoryName,
+  }));
 
   return (
     <div className="transition-content w-full pb-5">
@@ -656,7 +658,7 @@ export default function CreateMaster() {
                     />
                   </div>
 
-                  {/* Actual Item - Multi Select with Checkbox */}
+                  {/* Actual Item - Multi Select with Checkbox (HIDDEN)
                   <div>
                     <label className="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300">
                       Actual Item <span className="text-red-500">*</span>
@@ -701,6 +703,7 @@ export default function CreateMaster() {
                       searchFields={["name"]}
                     />
                   </div>
+                  */}
 
                   {/* Code */}
                   <div>
@@ -736,7 +739,7 @@ export default function CreateMaster() {
                     )}
                   </div>
 
-                  {/* Total Weight */}
+                  {/* Total Weight (Optional, manual entry) */}
                   <div>
                     <label className="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300">
                       Total Weight
@@ -744,10 +747,17 @@ export default function CreateMaster() {
 
                     <Input
                       type="number"
-                      placeholder="Auto calculated"
+                      min={0}
+                      step="any"
+                      placeholder="Enter total weight (optional)"
                       value={formData.totalWeight}
-                      readOnly
-                      className="w-full bg-gray-100 dark:bg-gray-800"
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          totalWeight: e.target.value,
+                        })
+                      }
+                      className="w-full"
                     />
                   </div>
 
