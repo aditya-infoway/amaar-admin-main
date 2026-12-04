@@ -1,8 +1,6 @@
-
-
 import { Fragment, useState, useCallback, useEffect, useMemo } from "react";
 import { Button } from "@/components/ui";
-import { Input } from "@/components/ui";
+import { Input, Textarea } from "@/components/ui";
 import { DatePicker } from "@/components/shared/form/Datepicker";
 import { Combobox } from "@/components/shared/form/StyledCombobox";
 import { Listbox } from "@/components/shared/form/StyledListbox";
@@ -529,20 +527,20 @@ function AddItemSelector({
             disabled={itemLocked}
             placeholder="Select item / model"
             searchFields={["itemCode", "itemName"]}
-         renderItem={(item: any) => (
-  <div className="flex w-full items-center gap-3">
-    <span
-      className="w-24 shrink-0 truncate text-xs font-bold"
-      title={item.itemCode}
-    >
-      {item.itemCode}
-    </span>
+            renderItem={(item: any) => (
+              <div className="flex w-full items-center gap-3">
+                <span
+                  className="w-24 shrink-0 truncate text-xs font-bold"
+                  title={item.itemCode}
+                >
+                  {item.itemCode}
+                </span>
 
-    <span className="min-w-0 truncate text-sm">
-      {item.itemName}
-    </span>
-  </div>
-)}
+                <span className="min-w-0 truncate text-sm">
+                  {item.itemName}
+                </span>
+              </div>
+            )}
           />
         </div>
         <div className="col-span-6 md:col-span-3">
@@ -689,7 +687,8 @@ interface AccountDrawerForm {
 /* ─────────────────────────────────────────────
    CREATE ACCOUNT DRAWER
 ───────────────────────────────────────────── */
-function CreateAccountDrawer({ open, onClose }: any) {
+
+function CreateAccountDrawer({ open, onClose, onCreated }: any) {
   const [form, setForm] = useState<AccountDrawerForm>({
     accountName: "",
     mobile: "",
@@ -780,6 +779,59 @@ function CreateAccountDrawer({ open, onClose }: any) {
 
     fetchGroups();
   }, [open]);
+  const [saving, setSaving] = useState(false);
+
+  const handleCreateAccount = async () => {
+    if (!form.accountName.trim())
+      return toasterrormsg("Account Name is required");
+
+    if (!form.group?.id) return toasterrormsg("Please select Group");
+    if (!/^[6-9][0-9]{9}$/.test(form.mobile.trim()))
+      return toasterrormsg("Please enter a valid 10-digit mobile number");
+    try {
+      setSaving(true);
+
+      const fd = new FormData();
+
+      const payload: Record<string, string> = {
+        quickCreate: "true", // 👈 NEW: baaki address fields optional ho jayenge
+        accountName: form.accountName.trim(),
+        printName: form.accountName.trim(),
+        groupId: String(form.group.id),
+        openingBalance: form.openingBalance || "0",
+        drOrCr: String(form.drCr?.id) === "1" ? "CR" : "DR",
+        countryName: form.country?.label || "",
+        stateName: form.state?.label || "",
+        stateCode: form.stateCode || "",
+        districtName: form.district?.label || "",
+        cityName: form.city?.label || "",
+        addressLine1: form.address || "",
+        mobileNo: form.mobile || "",
+        gstNo: form.gstNo || "",
+        financialYearId: localStorage.getItem("financialYearId") || "",
+      };
+
+      Object.entries(payload).forEach(([key, value]) => {
+        fd.append(key, value);
+      });
+
+      const res = await Post("master/account/create", fd, true);
+
+      if (!res.data?.success) {
+        toasterrormsg(res.data?.message || "Account creation failed");
+        return;
+      }
+
+      toastsuccessmsg("Account created successfully");
+
+      onCreated(res.data.data);
+      onClose();
+    } catch (err: any) {
+      toasterrormsg(err?.response?.data?.message || "Something went wrong");
+    } finally {
+      setSaving(false);
+    }
+  };
   return (
     <Transition appear show={open} as={Fragment}>
       <Dialog as="div" className="relative z-100" onClose={onClose}>
@@ -824,7 +876,7 @@ function CreateAccountDrawer({ open, onClose }: any) {
                 onChange={(e: any) => sf("accountName", e.target.value)}
               />
               <Input
-                label="Mobile"
+                label="Mobile *"
                 placeholder="Mobile number"
                 value={form.mobile}
                 onChange={(e: any) => sf("mobile", e.target.value)}
@@ -957,8 +1009,14 @@ function CreateAccountDrawer({ open, onClose }: any) {
             <Button variant="outlined" color="secondary" onClick={onClose}>
               Cancel
             </Button>
-            <Button color="primary" className="gap-2">
-              <Icon.Plus /> Create Account
+            <Button
+              color="primary"
+              className="gap-2"
+              onClick={handleCreateAccount}
+              disabled={saving}
+            >
+              <Icon.Plus />
+              {saving ? "Creating..." : "Create Account"}
             </Button>
           </div>
         </TransitionChild>
@@ -996,7 +1054,12 @@ interface HdrState {
   narration: string;
   branchId: number | null;
 }
-
+interface ShippingState {
+  country: any;
+  state: any;
+  city: any;
+  description: string;
+}
 export default function SalesInvoice() {
   const navigate = useNavigate();
   const [saleType, setSaleType] = useState("so"); // "so" | "manual"
@@ -1040,7 +1103,40 @@ export default function SalesInvoice() {
     narration: "",
     branchId: null,
   });
+  const [shippingMode, setShippingMode] = useState<"asit" | "manual">("asit");
+  const [shipping, setShipping] = useState<ShippingState>({
+    country: null,
+    state: null,
+    city: null,
+    description: "",
+  });
 
+  const shipCountryOptions = useMemo(
+    () =>
+      Country.getAllCountries().map((c) => ({ id: c.isoCode, label: c.name })),
+    [],
+  );
+
+  const shipStateOptions = useMemo(
+    () =>
+      shipping.country
+        ? State.getStatesOfCountry(shipping.country.id).map((s) => ({
+            id: s.isoCode,
+            label: s.name,
+          }))
+        : [],
+    [shipping.country],
+  );
+
+  const shipCityOptions = useMemo(
+    () =>
+      shipping.country && shipping.state
+        ? City.getCitiesOfState(shipping.country.id, shipping.state.id).map(
+            (c) => ({ id: c.name, label: c.name }),
+          )
+        : [],
+    [shipping.country, shipping.state],
+  );
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
   const clearError = (key: string) =>
     setFormErrors((prev) => {
@@ -1424,6 +1520,13 @@ export default function SalesInvoice() {
         errors.bankDetails = "Cheque No and Cheque Date are required.";
       }
     }
+    if (shippingMode === "manual") {
+      if (!shipping.country) errors.shippingCountry = "Please select Country.";
+      if (!shipping.state) errors.shippingState = "Please select State.";
+      if (!shipping.city) errors.shippingCity = "Please select City.";
+      if (!shipping.description.trim())
+        errors.shippingDescription = "Please enter Address.";
+    }
     return errors;
   };
 
@@ -1452,7 +1555,13 @@ export default function SalesInvoice() {
         branchId: hdr.branchId,
         dueDate: termsValue === "Credit" ? hdr.dueDate : null,
         narration: hdr.narration,
-
+        shippingAddressType: shippingMode,
+        shippingCountry:
+          shippingMode === "manual" ? shipping.country?.label : null,
+        shippingState: shippingMode === "manual" ? shipping.state?.label : null,
+        shippingCity: shippingMode === "manual" ? shipping.city?.label : null,
+        shippingDescription:
+          shippingMode === "manual" ? shipping.description.trim() : null,
         subTotal,
         taxableAmount: taxableAmt,
         discountAmount: totDiscount,
@@ -1813,6 +1922,133 @@ export default function SalesInvoice() {
                 onChange={setHInput("narration")}
               />
             </div>
+            {/* Shipping Address */}
+            <div className="col-span-full">
+              <FieldLabel>Shipping Address</FieldLabel>
+
+              <div className="flex items-center gap-6">
+                {[
+                  { val: "asit", label: "As it is" },
+                  { val: "manual", label: "Manual" },
+                ].map(({ val, label }) => (
+                  <label
+                    key={val}
+                    className="flex cursor-pointer items-center gap-2 text-sm"
+                  >
+                    <input
+                      type="radio"
+                      name="shippingMode"
+                      checked={shippingMode === val}
+                      onChange={() => {
+                        setShippingMode(val as "asit" | "manual");
+                        if (val === "asit")
+                          setShipping({
+                            country: null,
+                            state: null,
+                            city: null,
+                            description: "",
+                          });
+                      }}
+                    />
+                    {label}
+                  </label>
+                ))}
+              </div>
+
+              {shippingMode === "manual" && (
+                <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+                  <div>
+                    <FieldLabel required>Country</FieldLabel>
+                    <Combobox
+                      data={shipCountryOptions}
+                      displayField="label"
+                      value={shipping.country}
+                      onChange={(v: any) => {
+                        setShipping((s) => ({
+                          ...s,
+                          country: v || null,
+                          state: null,
+                          city: null,
+                        }));
+                        clearError("shippingCountry");
+                      }}
+                      placeholder="Select country"
+                      searchFields={["label"]}
+                    />
+                    {formErrors.shippingCountry && (
+                      <p className="mt-1 text-xs text-red-500">
+                        {formErrors.shippingCountry}
+                      </p>
+                    )}
+                  </div>
+
+                  <div>
+                    <FieldLabel required>State</FieldLabel>
+                    <Combobox
+                      data={shipStateOptions}
+                      displayField="label"
+                      value={shipping.state}
+                      onChange={(v: any) => {
+                        setShipping((s) => ({
+                          ...s,
+                          state: v || null,
+                          city: null,
+                        }));
+                        clearError("shippingState");
+                      }}
+                      placeholder="Select state"
+                      searchFields={["label"]}
+                    />
+                    {formErrors.shippingState && (
+                      <p className="mt-1 text-xs text-red-500">
+                        {formErrors.shippingState}
+                      </p>
+                    )}
+                  </div>
+
+                  <div>
+                    <FieldLabel required>City</FieldLabel>
+                    <Combobox
+                      data={shipCityOptions}
+                      displayField="label"
+                      value={shipping.city}
+                      onChange={(v: any) => {
+                        setShipping((s) => ({ ...s, city: v || null }));
+                        clearError("shippingCity");
+                      }}
+                      placeholder="Select city"
+                      searchFields={["label"]}
+                    />
+                    {formErrors.shippingCity && (
+                      <p className="mt-1 text-xs text-red-500">
+                        {formErrors.shippingCity}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="sm:col-span-3">
+                    <FieldLabel required>Address</FieldLabel>
+                    <Textarea
+                      placeholder="Enter shipping address"
+                      rows={2}
+                      value={shipping.description}
+                      onChange={(e: any) => {
+                        setShipping((s) => ({
+                          ...s,
+                          description: e.target.value,
+                        }));
+                        clearError("shippingDescription");
+                      }}
+                    />
+                    {formErrors.shippingDescription && (
+                      <p className="mt-1 text-xs text-red-500">
+                        {formErrors.shippingDescription}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
 
           {/* ── Add Item section ── */}
@@ -2040,6 +2276,23 @@ export default function SalesInvoice() {
       <CreateAccountDrawer
         open={accountDrawerOpen}
         onClose={() => setAccountDrawerOpen(false)}
+        onCreated={(account: any) => {
+          const newParty = {
+            id: account.id,
+            name: account.accountName,
+            mobile: account.mobileNo,
+            balance: Number(account.currentBalance) || 0,
+            drOrCr: account.currentDrOrCr || account.drOrCr,
+            stateName: account.stateName || "",
+          };
+
+          setPartyOptions((prev) => [newParty, ...prev]);
+
+          setHdr((prev) => ({
+            ...prev,
+            partyName: [newParty],
+          }));
+        }}
       />
       <BankDetailsDrawer
         open={bankDetailsOpen}

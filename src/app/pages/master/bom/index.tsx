@@ -25,8 +25,17 @@ import { downloadBomImportTemplate } from "../shared/bomImportTemplate";
 import { columns, exportColumns } from "./columns";
 import { mapApiBOM2ToBOM2, BOM2 } from "./data";
 import clsx from "clsx";
-import { Boxes, GitBranch, Upload, Download, X } from "lucide-react";
 import { createPortal } from "react-dom";
+import {
+  Boxes,
+  GitBranch,
+  Upload,
+  Download,
+  X,
+  Info,
+  ChevronDown,
+} from "lucide-react";
+import { downloadImportErrorExcel } from "../shared/exportImportErrors";
 export default function BOM2Page() {
   const navigate = useNavigate();
 
@@ -43,6 +52,8 @@ export default function BOM2Page() {
   const [data, setData] = useState<BOM2[]>([]);
   const [subBomData, setSubBomData] = useState<BOM2[]>([]);
 
+  const [showMoreRules, setShowMoreRules] = useState(false);
+
   // ---- Import Excel state ----
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [importOpen, setImportOpen] = useState(false);
@@ -55,14 +66,17 @@ export default function BOM2Page() {
     const buf = await file.arrayBuffer();
     const wb = XLSX.read(buf, { type: "array" });
     const ws = wb.Sheets[wb.SheetNames[0]];
-    const json = XLSX.utils.sheet_to_json<any>(ws, { defval: "", raw: true });
+    const json = XLSX.utils.sheet_to_json<any>(ws, {
+      defval: "",
+      raw: true,
+      blankrows: true,
+    });
 
     const norm = (s: string) => String(s).trim().toLowerCase();
     const map: Record<string, string> = {};
     Object.entries(mapping).forEach(([k, v]) => (map[norm(k)] = v));
-
-    return json.map((row) => {
-      const out: any = {};
+    return json.map((row, i) => {
+      const out: any = { excelRow: i + 2 }; // 👈 header = row 1
       Object.keys(row).forEach((h) => {
         const key = map[norm(h)];
         if (key) out[key] = row[h];
@@ -70,10 +84,33 @@ export default function BOM2Page() {
       return out;
     });
   };
+
   const closeImportModal = () => {
     setImportOpen(false);
     setImportFile(null);
+    setShowMoreRules(false);
     if (fileInputRef.current) fileInputRef.current.value = "";
+  };
+
+   const handleImportReject = (resData: any) => {
+    // backend errors "error" field me bhejta hai, kabhi "data" me
+    const list = Array.isArray(resData?.error)
+      ? resData.error
+      : Array.isArray(resData?.data)
+        ? resData.data
+        : [];
+
+    if (list.length > 0) {
+      downloadImportErrorExcel(list); // auto download
+      toasterrormsg(
+        `Import rejected. ${list.length} error(s) found. Error file downloaded.`,
+      );
+    } else {
+      toasterrormsg(
+        resData?.message ||
+          "Failed to import Excel file. Please check the format.",
+      );
+    }
   };
 
   const handleImportExcel = async () => {
@@ -99,24 +136,43 @@ export default function BOM2Page() {
       const clean = (v: any) => String(v ?? "").trim();
       const num = (v: any) =>
         v === undefined || v === null || v === "" ? 0 : Number(v) || 0;
+      const invalidRows: any[] = [];
+      const rows: any[] = [];
 
-      // 1. Clean rows (blank rows skip)
-      const rows = rawData
-        .filter((r: any) => clean(r.parentCode) && clean(r.childCode))
-        .map((r: any) => ({
-          parentCode: clean(r.parentCode),
-          parentName: clean(r.parentName),
-          serialNo: num(r.serialNo),
-          childCode: clean(r.childCode),
-          childName: clean(r.childName),
-          uom: clean(r.uom),
-          qty: num(r.qty) || 1,
-          length: num(r.length),
-          width: num(r.width),
-          thickness: num(r.thickness),
-        }));
+      rawData.forEach((r: any) => {
+        const p = clean(r.parentCode);
+        const c = clean(r.childCode);
 
-      if (rows.length === 0) {
+        if (p && c) {
+          rows.push({
+            excelRow: r.excelRow,
+            parentCode: p,
+            parentName: clean(r.parentName),
+            serialNo: num(r.serialNo),
+            childCode: c,
+            childName: clean(r.childName),
+            uom: clean(r.uom),
+            qty: num(r.qty) || 1,
+            length: num(r.length),
+            width: num(r.width),
+            thickness: num(r.thickness),
+          });
+          return;
+        }
+
+        // poori blank row => ignore
+        if (!p && !c && !clean(r.parentName) && !clean(r.childName)) return;
+
+        // half-filled row => error
+        invalidRows.push({
+          excelRow: r.excelRow,
+          parentCode: p,
+          childCode: c,
+          missing: !p && !c ? "both" : !p ? "parent" : "child",
+        });
+      });
+
+      if (rows.length === 0 && invalidRows.length === 0) {
         return toasterrormsg("No valid rows found in the file.");
       }
 
@@ -125,7 +181,7 @@ export default function BOM2Page() {
       const parentCodes = Array.from(new Set(rows.map((r) => r.parentCode)));
       const roots = parentCodes.filter((code) => !childSet.has(code));
 
-      if (roots.length === 0) {
+      if (roots.length === 0 && invalidRows.length === 0) {
         return toasterrormsg(
           "Root parent not found. Please check Parent / Child codes.",
         );
@@ -172,27 +228,24 @@ export default function BOM2Page() {
         };
       });
 
-      const response = await Post("master/bom/bulk-import", { boms }, false);
+      const response = await Post(
+        "master/bom/bulk-import",
+        { boms, invalidRows },
+        false,
+      );
 
-      if (response.data?.success) {
+      if (response?.data?.success) {
         toastsuccessmsg(
           response.data?.message || "BOMs imported successfully.",
         );
         closeImportModal();
         fetchAll();
       } else {
-        const errors = response.data?.data;
-        toasterrormsg(
-          Array.isArray(errors) && errors.length > 0
-            ? `Import rejected. ${errors
-                .slice(0, 3)
-                .map((e: any) => `Row ${e.row}: ${e.reason}`)
-                .join(" | ")}${errors.length > 3 ? " ..." : ""}`
-            : response.data?.message || "Import failed.",
-        );
+        handleImportReject(response?.data);
       }
-    } catch (error) {
-      toasterrormsg("Failed to import Excel file. Please check the format.");
+    } catch (error: any) {
+      // axios 400 pe throw karta hai => yahan se bhi same handler
+      handleImportReject(error?.response?.data);
     } finally {
       setImporting(false);
     }
@@ -461,6 +514,169 @@ export default function BOM2Page() {
                       : "Select an Excel / CSV file"}
                   </span>
                 </div>
+              </div>
+
+              {/* ---------- Import rules ---------- */}
+              <div className="m-6 rounded-md border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900 dark:border-blue-800 dark:bg-blue-900/20 dark:text-blue-100">
+                <div className="mb-2 flex items-center gap-2 font-semibold">
+                  <Info className="size-4" />
+                  Before you import
+                </div>
+
+                <ul className="list-disc space-y-1 pl-5">
+                  <li>
+                    Use these exact columns:{" "}
+                    <b>
+                      Parent, Item, S. No., Child, Child Name, UOM, QPV, L, W, T
+                    </b>
+                    .
+                  </li>
+                  <li>
+                    Every <b>Parent</b> and <b>Child</b> code must already exist
+                    in <b>Item Master</b>.
+                  </li>
+                  <li>
+                    <b>Child Name</b> must match the Item Master name
+                    (capital/small letters and extra spaces are ignored). Parent{" "}
+                    <b>Item</b> name must not be empty.
+                  </li>
+                  <li>
+                    If even one row is wrong, the <b>whole file is rejected</b>{" "}
+                    and nothing is saved.
+                  </li>
+                </ul>
+
+                <button
+                  type="button"
+                  onClick={() => setShowMoreRules((v) => !v)}
+                  className="mt-3 flex items-center gap-1 text-xs font-medium underline"
+                >
+                  {showMoreRules
+                    ? "Hide full rules"
+                    : "Show full rules and example"}
+                  <ChevronDown
+                    className={clsx(
+                      "size-3.5 transition-transform",
+                      showMoreRules && "rotate-180",
+                    )}
+                  />
+                </button>
+
+                {showMoreRules && (
+                  <div className="mt-3 space-y-3 border-t border-blue-200 pt-3 dark:border-blue-800">
+                    <ul className="list-disc space-y-1 pl-5">
+                      <li>
+                        The <b>sample template uses example codes</b>. Replace
+                        them with codes from your Item Master, otherwise the
+                        import will be rejected.
+                      </li>
+                      <li>
+                        One row = one Parent → Child link. The Parent that is
+                        never a Child anywhere in the file becomes the{" "}
+                        <b>root</b> of the BOM.
+                      </li>
+                      <li>
+                        Rows with an{" "}
+                        <b>empty Parent or Child code are skipped</b>. A blank
+                        row between groups is fine.
+                      </li>
+                      <li>
+                        <b>S. No.</b> sets the order under a parent. <b>QPV</b>{" "}
+                        is the quantity (blank = 1).
+                      </li>
+                      <li>
+                        <b>L, W, T</b> (mm) are optional. Fill all three to
+                        calculate weight from them, or leave them blank to use
+                        the Item Master weight × QPV.
+                      </li>
+                      <li>
+                        An item cannot be its own parent, directly or further up
+                        the tree (circular references are rejected).
+                      </li>
+                      <li>
+                        Keep the codes as <b>Text</b> in Excel so long codes and
+                        leading zeros (like 00110) are not changed.
+                      </li>
+                      <li>
+                        Only the <b>first sheet</b> is read. Allowed files:
+                        .xlsx, .xls, .csv.
+                      </li>
+                      <li>
+                        Imported BOMs are saved as <b>Pending</b> and{" "}
+                        <b>Inactive</b> with no BOM Name/Code. Open each one,
+                        click Edit, select the BOM Name (Finished Goods), set
+                        the Status and Update.
+                      </li>
+                      <li>
+                        A root that is already imported and still Pending cannot
+                        be imported again. Edit or delete it first.
+                      </li>
+                    </ul>
+
+                    <div className="overflow-x-auto">
+                      <table className="w-full border-collapse text-left text-xs">
+                        <thead>
+                          <tr className="bg-blue-100 dark:bg-blue-900/40">
+                            {[
+                              "Parent",
+                              "Item",
+                              "S. No.",
+                              "Child",
+                              "Child Name",
+                              "UOM",
+                              "QPV",
+                            ].map((h) => (
+                              <th
+                                key={h}
+                                className="border border-blue-200 px-2 py-1 font-semibold dark:border-blue-800"
+                              >
+                                {h}
+                              </th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {[
+                            ["1643", "axle", "1", "693445", "spd", "pcs", "2"],
+                            [
+                              "1643",
+                              "axle",
+                              "2",
+                              "697845",
+                              "item kp",
+                              "pcs",
+                              "4",
+                            ],
+                            [
+                              "697845",
+                              "item kp",
+                              "1",
+                              "00110",
+                              "item last",
+                              "pcs",
+                              "3",
+                            ],
+                          ].map((row, i) => (
+                            <tr key={i}>
+                              {row.map((cell, j) => (
+                                <td
+                                  key={j}
+                                  className="border border-blue-200 px-2 py-1 dark:border-blue-800"
+                                >
+                                  {cell}
+                                </td>
+                              ))}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                      <p className="mt-1 text-xs opacity-80">
+                        Example only. Here 1643 is the root, and 697845 is both
+                        a child of 1643 and a parent of 00110.
+                      </p>
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="dark:border-dark-500 flex justify-end gap-2 border-t border-gray-200 px-6 py-4">

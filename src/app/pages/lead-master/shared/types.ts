@@ -50,7 +50,8 @@ export interface Quotation {
   model: string;
   remark?: string;
 
-  vehicleType?: "tipper" | "trailer";
+  
+  vehicleType?: "tipper" | "trailer" | "sidewall";
 
   trailer?: number | null;
   chassis?: number | null;

@@ -16,6 +16,7 @@ export const URL = {
   uaturl: "",
   productionurl: "",
   localurl: "http://localhost:8001/",
+  
   // localurl: "https://api.amaarmechtech.com/",
 };
 

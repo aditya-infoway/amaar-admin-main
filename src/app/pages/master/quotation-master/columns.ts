@@ -15,13 +15,13 @@ export interface CreateMasterItem {
   companyId: number;
   type: string;
   description: string;
- actualItem: {
-  id: string;
-  name: string;
-  weight: number;
-}[];
+  actualItem: {
+    id: string;
+    name: string;
+    weight: number;
+  }[];
   code: string;
-totalWeight: string;
+  totalWeight: string;
   status: string;
   created?: string;
 }
@@ -50,32 +50,33 @@ export const columns: ColumnDef<CreateMasterItem>[] = [
     cell: TextCell,
   },
 
-  {
-    id: "actualItem",
-    accessorKey: "actualItem",
-    header: "Actual Item",
-    cell: (info) => {
-      const value = info.getValue<CreateMasterItem["actualItem"]>();
+  // Actual Item hidden
+  // {
+  //   id: "actualItem",
+  //   accessorKey: "actualItem",
+  //   header: "Actual Item",
+  //   cell: (info) => {
+  //     const value = info.getValue<CreateMasterItem["actualItem"]>();
+  //
+  //     return Array.isArray(value)
+  //       ? value.map((item) => item.name).join(", ")
+  //       : "—";
+  //   },
+  // },
 
-      return Array.isArray(value)
-        ? value.map((item) => item.name).join(", ")
-        : "—";
-    },
+  {
+    id: "code",
+    accessorKey: "code",
+    header: "Code",
+    cell: TextCell,
   },
 
- {
-  id: "code",
-  accessorKey: "code",
-  header: "Code",
-  cell: TextCell,
-},
-
-{
-  id: "totalWeight",
-  accessorKey: "totalWeight",
-  header: "Total Weight",
-  cell: TextCell,
-},
+  {
+    id: "totalWeight",
+    accessorKey: "totalWeight",
+    header: "Weight",
+    cell: TextCell,
+  },
 
   {
     id: "actions",
@@ -96,26 +97,27 @@ export const exportColumns: ExportColumn<CreateMasterItem>[] = [
     header: "Description",
   },
 
-  {
-    key: "actualItem",
-    header: "Actual Item",
-    format: (value: unknown) => {
-      if (!Array.isArray(value)) return "";
+  // Actual Item hidden
+  // {
+  //   key: "actualItem",
+  //   header: "Actual Item",
+  //   format: (value: unknown) => {
+  //     if (!Array.isArray(value)) return "";
+  //
+  //     return value
+  //       .map((item: any) => item?.name)
+  //       .filter(Boolean)
+  //       .join(", ");
+  //   },
+  // },
 
-      return value
-        .map((item: any) => item?.name)
-        .filter(Boolean)
-        .join(", ");
-    },
+  {
+    key: "code",
+    header: "Code",
   },
 
- {
-  key: "code",
-  header: "Code",
-},
-
-{
-  key: "totalWeight",
-  header: "Total Weight",
-},
+  {
+    key: "totalWeight",
+    header: "Weight",
+  },
 ];
