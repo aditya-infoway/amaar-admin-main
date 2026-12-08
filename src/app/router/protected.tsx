@@ -798,6 +798,35 @@ const protectedRoutes: RouteObject = {
         },
 
         {
+          path: "service-master",
+          children: [
+            {
+              index: true,
+              lazy: async () => ({
+                Component: (await import("@/app/pages/service-master/index"))
+                  .default,
+              }),
+            },
+            {
+              path: "create",
+              lazy: async () => ({
+                Component: (
+                  await import("@/app/pages/service-master/JobCardForm")
+                ).JobCardForm, // Note: We are using the named export here as you did for AccountForm
+              }),
+            },
+            {
+              path: "edit/:id",
+              lazy: async () => ({
+                Component: (
+                  await import("@/app/pages/service-master/JobCardForm")
+                ).JobCardForm,
+              }),
+            },
+          ],
+        },
+
+        {
           path: "stock-report",
           children: [
             {
