@@ -541,7 +541,7 @@ export default function CreateRfqPage() {
                         value={addRow.qty}
                         disabled={!addRow.key}
                         onChange={(e) =>
-                          setAddRow((r) => ({ ...r, qty: e.target.value }))
+                          setAddRow((r: any) => ({ ...r, qty: e.target.value }))
                         }
                         className={
                           iCls +
