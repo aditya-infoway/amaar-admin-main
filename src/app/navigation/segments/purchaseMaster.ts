@@ -4,6 +4,27 @@ import { NavigationTree } from "@/@types/navigation";
 export const purchaseMaster: NavigationTree = {
   ...baseNavigationObj["purchaseMaster"],
   childs: [
+
+     {
+      id: "master.purchasemaster-label",
+      type: "title",
+      title: "RFQ ",
+    },
+    {
+      id: "RFQ.RequestForQuotation",
+      type: "item",
+      path: "/RFQ/request-for-quotation",
+      title: "Request for Quotation",
+      icon: "RFQ.requestForQuotation",
+    },
+    {
+      id: "RFQ.ReceivedQuotation",
+      type: "item",
+      path: "/RFQ/received-quotation",
+      title: "Received Quotation",
+      icon: "RFQ.receivedQuotation",
+    },
+
     {
       id: "master.purchasemaster-label",
       type: "title",

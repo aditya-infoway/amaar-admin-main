@@ -2,7 +2,7 @@ import { Navigate, RouteObject } from "react-router";
 
 import AuthGuard from "@/middleware/AuthGuard";
 import { DynamicLayout } from "../layouts/DynamicLayout";
-import { AppLayout } from "../layouts/AppLayout";
+// import { AppLayout } from "../layouts/AppLayout";
 
 /**
  * Protected routes configuration
@@ -796,6 +796,50 @@ const protectedRoutes: RouteObject = {
             },
           ],
         },
+{
+              path: "RFQ",
+              children: [
+                {
+                  path: "request-for-quotation",
+                  children: [
+                    {
+                      index: true,
+                      lazy: async () => ({
+                        Component: (
+                          await import("@/app/pages/RFQ/request-for-quotation") 
+                        ).default,
+                      }),
+                    },
+                    {
+                      path: "create",
+                      lazy: async () => ({
+                        Component: (
+                          await import("@/app/pages/RFQ/request-for-quotation/form") 
+                        ).default,
+                      }),
+                    },
+                    {
+                      path: "edit/:id",
+                      lazy: async () => ({
+                        Component: (
+                          await import("@/app/pages/RFQ/request-for-quotation/form") 
+                        ).default,
+                      }),
+                    },
+                  ],
+                },
+                 {
+                  path: "received-quotation",
+                  lazy: async () => ({
+                    Component: (
+                      await import(
+                        "@/app/pages/RFQ/received-quotation/ReceivedQuotation"
+                      )
+                    ).default,
+                  }),
+                },
+              ], // <-- YEH BRACKET MISSING THA
+            },   // <-- YEH CURLY BRACE MISSING THA
 
         {
           path: "service-master",
