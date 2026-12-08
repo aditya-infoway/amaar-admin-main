@@ -41,7 +41,7 @@ export default function ReceivedQuotationPage() {
   const [summary, setSummary] = useState({ suppliers: 0, received: 0 });
   const [loadingIndents, setLoadingIndents] = useState(true);
   const [loadingQuotes, setLoadingQuotes] = useState(false);
-
+const [drawerSearch, setDrawerSearch] = useState("");
   // search + pagination
   const [search, setSearch] = useState("");
   const [pageSize, setPageSize] = useState(10);
@@ -127,10 +127,22 @@ export default function ReceivedQuotationPage() {
   }, [currentPage, totalPages]);
 
   const openDrawer = (item: any) => {
-    setDrawerItem(item);
-    setDrawerOpen(true);
-  };
-
+  setDrawerItem(item);
+  setDrawerSearch("");
+  setDrawerOpen(true);
+};
+const drawerVendors = useMemo(() => {
+  const q = drawerSearch.trim().toLowerCase();
+  const list: any[] = drawerItem?.vendors || [];
+  if (!q) return list;
+  return list.filter((v) =>
+    [v.supplierName, v.mobileNo, v.email, v.rfqNo].some((x) =>
+      String(x ?? "")
+        .toLowerCase()
+        .includes(q),
+    ),
+  );
+}, [drawerItem, drawerSearch]);
   const pagerBtn =
     "flex h-8 min-w-8 items-center justify-center rounded-md px-2 text-sm transition disabled:cursor-not-allowed disabled:opacity-40";
 
@@ -348,135 +360,172 @@ export default function ReceivedQuotationPage() {
       </div>
 
       {/* Vendor drawer */}
-      <Transition appear show={drawerOpen} as={Fragment}>
-        <Dialog
-          as="div"
-          className="relative z-100"
-          onClose={() => setDrawerOpen(false)}
+   <Transition appear show={drawerOpen} as={Fragment}>
+  <Dialog
+    as="div"
+    className="relative z-100"
+    onClose={() => setDrawerOpen(false)}
+  >
+    {/* Backdrop */}
+    <TransitionChild
+      as="div"
+      enter="ease-out duration-300"
+      enterFrom="opacity-0"
+      enterTo="opacity-100"
+      leave="ease-in duration-200"
+      leaveFrom="opacity-100"
+      leaveTo="opacity-0"
+      className="fixed inset-0 bg-gray-900/50 backdrop-blur-sm transition-opacity dark:bg-black/40"
+    />
+
+    {/* Drawer Panel */}
+    <TransitionChild
+      as={DialogPanel}
+      enter="ease-out transform-gpu transition-transform duration-200"
+      enterFrom="translate-x-full"
+      enterTo="translate-x-0"
+      leave="ease-in transform-gpu transition-transform duration-200"
+      leaveFrom="translate-x-0"
+      leaveTo="translate-x-full"
+   className="dark:bg-dark-700 fixed top-0 right-0 flex h-full w-full max-w-5xl transform-gpu flex-col bg-white transition-transform duration-200"
+    >
+      {/* Header */}
+      <div className="dark:border-dark-500 bg-primary-600 flex items-center justify-between border-b border-gray-200 px-4 py-4 sm:px-5">
+        <div className="min-w-0">
+          <h3 className="text-lg font-semibold text-white">
+            Vendor Quotations
+          </h3>
+          <p className="truncate text-xs text-white/80">
+            {drawerItem?.itemName} ({drawerItem?.itemCode || "—"})
+          </p>
+        </div>
+        <Button
+          onClick={() => setDrawerOpen(false)}
+          variant="flat"
+          isIcon
+          className="size-6 rounded-full text-white"
         >
-          {/* Backdrop */}
-          <TransitionChild
-            as="div"
-            enter="ease-out duration-300"
-            enterFrom="opacity-0"
-            enterTo="opacity-100"
-            leave="ease-in duration-200"
-            leaveFrom="opacity-100"
-            leaveTo="opacity-0"
-            className="fixed inset-0 bg-gray-900/50 backdrop-blur-sm transition-opacity dark:bg-black/40"
+          <XMarkIcon className="size-4.5" />
+        </Button>
+      </div>
+
+      {/* Search + Vendor table */}
+      <div className="grow overflow-hidden px-4 py-4 sm:px-5">
+        <div className="mb-3">
+          <Input
+            value={drawerSearch}
+            onChange={(e) => setDrawerSearch(e.target.value)}
+            placeholder="Search vendor, mobile, email..."
           />
+        </div>
 
-          {/* Drawer Panel */}
-          <TransitionChild
-            as={DialogPanel}
-            enter="ease-out transform-gpu transition-transform duration-200"
-            enterFrom="translate-x-full"
-            enterTo="translate-x-0"
-            leave="ease-in transform-gpu transition-transform duration-200"
-            leaveFrom="translate-x-0"
-            leaveTo="translate-x-full"
-            className="dark:bg-dark-700 fixed top-0 right-0 flex h-full w-full max-w-md transform-gpu flex-col bg-white transition-transform duration-200"
-          >
-            {/* Header */}
-            <div className="dark:border-dark-500 bg-primary-600 flex items-center justify-between border-b border-gray-200 px-4 py-4 sm:px-5">
-              <div className="min-w-0">
-                <h3 className="text-lg font-semibold text-white">
-                  Vendor Quotations
-                </h3>
-                <p className="truncate text-xs text-white/80">
-                  {drawerItem?.itemName} ({drawerItem?.itemCode || "—"})
-                </p>
-              </div>
-              <Button
-                onClick={() => setDrawerOpen(false)}
-                variant="flat"
-                isIcon
-                className="size-6 rounded-full text-white"
-              >
-                <XMarkIcon className="size-4.5" />
-              </Button>
-            </div>
-
-            {/* Vendor list */}
-            <div className="hide-scrollbar grow space-y-3 overflow-y-auto px-4 py-4 sm:px-5">
-              {drawerItem?.vendors?.map((v: any) => {
-                const quoted = v.rate !== null && v.rate !== undefined;
-                return (
-                  <div
-                    key={v.rfqItemId}
-                    className="dark:border-dark-500 rounded-xl border border-gray-200 p-3"
+        {/* Height ke baad andar scroll aayega */}
+        <div className="dark:border-dark-500 max-h-[calc(100vh-250px)] overflow-auto rounded-lg border border-gray-200">
+          <Table hoverable className="w-full min-w-150 text-left">
+            <THead>
+              <Tr>
+                <Th className="sticky top-0 z-10 w-12 bg-gray-50 text-center dark:bg-dark-800">
+                  SR
+                </Th>
+                <Th className="sticky top-0 z-10 bg-gray-50 dark:bg-dark-800">
+                  Vendor
+                </Th>
+                <Th className="sticky top-0 z-10 bg-gray-50 dark:bg-dark-800">
+                  Mobile
+                </Th>
+                <Th className="sticky top-0 z-10 bg-gray-50 dark:bg-dark-800">
+                  Email
+                </Th>
+                <Th className="sticky top-0 z-10 bg-gray-50 text-right dark:bg-dark-800">
+                  Rate
+                </Th>
+                <Th className="sticky top-0 z-10 w-14 bg-gray-50 text-center dark:bg-dark-800">
+                  PO
+                </Th>
+              </Tr>
+            </THead>
+            <TBody>
+              {drawerVendors.length === 0 ? (
+                <Tr>
+                  <Td
+                    colSpan={6}
+                    className="py-8 text-center text-sm text-gray-400"
                   >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0 flex-1">
-                        <span className="dark:text-dark-50 block truncate text-sm font-semibold text-gray-800">
+                    No matching vendors.
+                  </Td>
+                </Tr>
+              ) : (
+                drawerVendors.map((v: any, idx: number) => {
+                  const quoted = v.rate !== null && v.rate !== undefined;
+                  return (
+                    <Tr key={v.rfqItemId}>
+                      <Td className="text-center text-gray-400">
+                        {idx + 1}
+                      </Td>
+                      <Td>
+                        <span className="dark:text-dark-50 block font-semibold text-gray-800">
                           {v.supplierName || "Unnamed Supplier"}
                         </span>
-                        <span className="mt-0.5 block text-xs text-gray-500">
-                          Mobile: {v.mobileNo || "—"}
-                        </span>
-                        <span className="block truncate text-xs text-gray-500">
-                          Email: {v.email || "—"}
-                        </span>
-                        <span className="mt-1 block text-xs text-gray-400">
+                        <span className="block text-xs text-gray-400">
                           {v.rfqNo}
                         </span>
-                      </div>
-
-                      {/* Rate + PO check */}
-                      <div className="flex shrink-0 items-center gap-2">
-                        <div className="text-right">
-                          <span className="block text-[11px] text-gray-400 uppercase">
-                            Rate
+                        {v.poCreated && (
+                          <span className="text-success block text-xs font-medium">
+                            PO: {v.poNumber}
+                            {v.poStatus ? ` (${v.poStatus})` : ""}
                           </span>
-                          {quoted ? (
-                            <span className="dark:text-dark-50 text-sm font-bold text-gray-800">
-                              {money(v.rate)}
-                            </span>
-                          ) : (
-                            <span className="text-xs font-medium text-amber-600">
-                              Pending
-                            </span>
-                          )}
-                        </div>
-
+                        )}
+                      </Td>
+                      <Td>{v.mobileNo || "—"}</Td>
+                      <Td className="break-all">{v.email || "—"}</Td>
+                      <Td className="text-right">
+                        {quoted ? (
+                          <span className="dark:text-dark-50 font-bold text-gray-800">
+                            {money(v.rate)}
+                          </span>
+                        ) : (
+                          <span className="text-xs font-medium text-amber-600">
+                            Pending
+                          </span>
+                        )}
+                      </Td>
+                      <Td className="text-center">
                         {v.poCreated ? (
                           <span
                             title={`PO created: ${v.poNumber}`}
                             aria-label={`PO created: ${v.poNumber}`}
+                            className="inline-flex"
                           >
-                            <CheckCircleSolidIcon className="text-success size-7" />
+                            <CheckCircleSolidIcon className="text-success size-6" />
                           </span>
                         ) : (
                           <span
                             title="PO not created yet"
                             aria-label="PO not created yet"
+                            className="inline-flex"
                           >
-                            <CheckCircleIcon className="dark:text-dark-500 size-7 text-gray-300" />
+                            <CheckCircleIcon className="dark:text-dark-500 size-6 text-gray-300" />
                           </span>
                         )}
-                      </div>
-                    </div>
+                      </Td>
+                    </Tr>
+                  );
+                })
+              )}
+            </TBody>
+          </Table>
+        </div>
+      </div>
 
-                    {v.poCreated && (
-                      <p className="text-success mt-2 text-xs font-medium">
-                        PO: {v.poNumber}
-                        {v.poStatus ? ` (${v.poStatus})` : ""}
-                      </p>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* Footer */}
-            <div className="dark:border-dark-500 flex justify-end gap-3 border-t border-gray-200 px-4 py-4 sm:px-5">
-              <Button type="button" onClick={() => setDrawerOpen(false)}>
-                Close
-              </Button>
-            </div>
-          </TransitionChild>
-        </Dialog>
-      </Transition>
+      {/* Footer */}
+      <div className="dark:border-dark-500 flex justify-end gap-3 border-t border-gray-200 px-4 py-4 sm:px-5">
+        <Button type="button" onClick={() => setDrawerOpen(false)}>
+          Close
+        </Button>
+      </div>
+    </TransitionChild>
+  </Dialog>
+</Transition>
     </div>
   );
 }

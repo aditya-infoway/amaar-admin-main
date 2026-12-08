@@ -112,7 +112,7 @@ export default function CreateRfqPage() {
         // Fetch Indents
         const indRes = await Get(
           "indent/for-po",
-          { financialYearId: fyId },
+          { financialYearId: fyId, forRfq: "true" },
           false,
         );
         if (indRes.data?.success) setIndentList(indRes.data.data || []);
@@ -576,11 +576,13 @@ export default function CreateRfqPage() {
               </SectionBlock>
 
               <SectionBlock title="Item Details">
-             <div className="table-wrapper dark:border-dark-500 max-h-96 overflow-auto rounded-lg border border-gray-200">
+                <div className="table-wrapper dark:border-dark-500 max-h-96 overflow-auto rounded-lg border border-gray-200">
                   <Table hoverable className="w-full min-w-225 text-left">
                     <THead>
                       <Tr>
-                        <Th className="sticky top-0 z-10 w-14 text-center">SR No</Th>
+                        <Th className="sticky top-0 z-10 w-14 text-center">
+                          SR No
+                        </Th>
                         <Th className="sticky top-0 z-10">Item Code</Th>
                         <Th className="sticky top-0 z-10">Item Name</Th>
                         <Th className="sticky top-0 z-10">HSN</Th>
@@ -588,7 +590,9 @@ export default function CreateRfqPage() {
                         <Th className="sticky top-0 z-10 text-right">Qty</Th>
                         <Th className="sticky top-0 z-10 text-center">Tax %</Th>
                         <Th className="sticky top-0 z-10">Vendor (Supplier)</Th>
-                        <Th className="sticky top-0 z-10 w-16 text-center">Action</Th>
+                        <Th className="sticky top-0 z-10 w-16 text-center">
+                          Action
+                        </Th>
                       </Tr>
                     </THead>
                     <TBody>
