@@ -43,6 +43,7 @@ const prefixForOptions = [
   { id: "STORE ISSUE", label: "STORE ISSUE" },
   { id: "STORE RETURN", label: "STORE RETURN" },
   { id: "MODELPRICE", label: "MODEL PRICING" },
+   { id: "RFQ", label: "REQUEST FOR QUOTE" },
 ];
 
 const schema = yup.object({

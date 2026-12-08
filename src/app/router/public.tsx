@@ -7,7 +7,14 @@ import { RouteObject } from "react-router";
  */
 const publicRoutes: RouteObject = {
   id: "public",
-  children: [],
+  children: [
+    {
+      path: "rfq-quote/:token",
+      lazy: async () => ({
+        Component: (await import("@/app/pages/RFQ/RfqQuotePortal")).default,
+      }),
+    },
+  ],
 };
 
 export { publicRoutes };

@@ -14,7 +14,8 @@ import {
 } from "@heroicons/react/24/outline";
 import { useNavigate, useParams } from "react-router";
 import clsx from "clsx";
-
+import { PlusIcon } from "@heroicons/react/24/outline";
+import { ItemCreateDrawer } from "./../ItemCreateDrawer";
 import { Page } from "@/components/shared/Page";
 import {
   Button,
@@ -979,7 +980,31 @@ export default function BOMFormPage() {
   const [pendingSubBomItems, setPendingSubBomItems] = useState<
     BOMItem[] | null
   >(null);
+  const [isItemDrawerOpen, setIsItemDrawerOpen] = useState(false);
+  const [drawerTarget, setDrawerTarget] = useState<"parent" | "child">(
+    "parent",
+  );
+  const handleItemCreated = (itemCode: string) => {
+    // pehle hi code bhar do (list aane ka wait nahi)
+    if (drawerTarget === "parent") {
+      setParentCode(itemCode);
+    } else {
+      setChildCode(itemCode);
+    }
 
+    // list background me refresh, drawer ko block nahi karega
+    fetchAvailableItems().then((items) => {
+      setAvailableItems(items);
+
+      const created = items.find(
+        (i) => i.itemCode.toLowerCase() === String(itemCode).toLowerCase(),
+      );
+      // child ke liye dimensions list aane ke baad fill karo
+      if (created && drawerTarget === "child") {
+        fillItemDimensions(created);
+      }
+    });
+  };
   useEffect(() => {
     setDirty(isBOMDirty);
 
@@ -987,36 +1012,31 @@ export default function BOMFormPage() {
       setDirty(false);
     };
   }, [isBOMDirty, setDirty]);
-
+const fetchAvailableItems = async (): Promise<AvailableItem[]> => {
+  try {
+    const response = await Get("master/itemmaster/list", {}, false);
+    if (response.data?.success) {
+      return (response.data.data || []).map((item: any) => ({
+        id: String(item.itemId),
+        itemCode: item.itemCode || "",
+        itemName: item.itemName || "",
+        unit: item.unit || "NOS",
+        type: item.categoryName || "-", // asli category, hardcode nahi
+        status: item.status || "Active",
+        balanceQty: "0",
+        thickness: item.thickness != null ? String(item.thickness) : "",
+        length: item.length != null ? String(item.length) : "",
+        width: item.width != null ? String(item.width) : "",
+        weight: item.weight != null ? String(item.weight) : "",
+      }));
+    }
+  } catch {
+    /* fallthrough */
+  }
+  return [];
+};
   useEffect(() => {
-    const mockItems: AvailableItem[] = [];
-
-    const loadAvailableItems = async () => {
-      try {
-        const response = await Get("master/itemmaster/list", {}, false);
-        if (response.data?.success) {
-          setAvailableItems(
-            (response.data.data || []).map((item: any) => ({
-              id: String(item.itemId),
-              itemCode: item.itemCode || "",
-              itemName: item.itemName || "",
-              unit: item.unit || "NOS",
-              type: "Raw Material",
-              status: item.status || "Active",
-              balanceQty: "0",
-              thickness: item.thickness != null ? String(item.thickness) : "",
-              length: item.length != null ? String(item.length) : "",
-              width: item.width != null ? String(item.width) : "",
-              weight: item.weight != null ? String(item.weight) : "",
-            })),
-          );
-        } else {
-          setAvailableItems(mockItems);
-        }
-      } catch {
-        setAvailableItems(mockItems);
-      }
-    };
+   
 
     const loadExistingBom = async () => {
       if (!id) return;
@@ -1074,9 +1094,9 @@ export default function BOMFormPage() {
       }
     };
 
-    const load = async () => {
+       const load = async () => {
       setLoading(true);
-      await loadAvailableItems();
+      setAvailableItems(await fetchAvailableItems()); // wapas add karo
       await loadFinishedGoodsItems();
       await loadExistingBom();
       setLoading(false);
@@ -1944,16 +1964,35 @@ export default function BOMFormPage() {
                   <label className="dark:text-dark-300 mb-2 block text-sm font-medium text-gray-700">
                     Parent
                   </label>
-                  <Input
-                    value={parentCode}
-                    onChange={(e) => setParentCode(e.target.value)}
-                    placeholder={
-                      hasBOMItems
-                        ? "Item code of parent (blank = root item)"
-                        : "Item code of first item"
-                    }
-                  />
-
+                  <div className="flex items-center gap-2">
+                    <div className="flex-1">
+                      <Input
+                        value={parentCode}
+                        onChange={(e) => setParentCode(e.target.value)}
+                        placeholder={
+                          hasBOMItems
+                            ? "Item code of parent (blank = root item)"
+                            : "Item code of first item"
+                        }
+                      />
+                    </div>
+              
+                      <Button
+                        type="button"
+                        variant="outlined"
+                        color="primary"
+                        isIcon
+                        title="Create new item"
+                        className="size-9 shrink-0"
+                        onClick={() => {
+                          setDrawerTarget("parent");
+                          setIsItemDrawerOpen(true);
+                        }}
+                      >
+                        <PlusIcon className="size-5" />
+                      </Button>
+                  
+                  </div>
                   <p className="dark:text-dark-400 mt-1 text-xs text-gray-400">
                     {!hasBOMItems
                       ? "BOM is empty — this becomes the first (root) item."
@@ -2046,6 +2085,7 @@ export default function BOMFormPage() {
                           placeholder="Item code to add under Parent"
                           className={entryMode === "subBom" ? "pr-10" : ""}
                         />
+                        
                         {entryMode === "subBom" && (
                           <button
                             type="button"
@@ -2702,6 +2742,11 @@ export default function BOMFormPage() {
           </TransitionChild>
         </Dialog>
       </Transition>
+      <ItemCreateDrawer
+        isOpen={isItemDrawerOpen}
+        close={() => setIsItemDrawerOpen(false)}
+        onCreated={handleItemCreated}
+      />
     </Page>
   );
 }
