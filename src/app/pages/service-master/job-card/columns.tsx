@@ -4,12 +4,29 @@ import {
   SelectCell,
   SelectHeader,
 } from "@/components/shared/table/SelectCheckbox";
-import { createRowActions } from "./shared/createRowActions";
-import { TextCell } from "./shared/tableCells";
-import { ExportColumn } from "./shared/export";
-import { JobCard } from "./shared/types";
+import { createRowActions } from "./../shared/createRowActions";
+import { TextCell } from "./../shared/tableCells";
+import { ExportColumn } from "./../shared/export";
+import { JobCard } from "./../shared/types";
 
 const RowActions = createRowActions<JobCard>("job-card");
+
+const fmtDate = (value?: string) => {
+  if (!value) return "—";
+  const d = new Date(value);
+  if (isNaN(d.getTime())) return value;
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${p(d.getDate())}-${p(d.getMonth() + 1)}-${d.getFullYear()}`;
+};
+
+const statusClass = (val: string) =>
+  val === "Completed" || val === "Closed"
+    ? "bg-green-100 text-green-700"
+    : val === "On Hold"
+      ? "bg-red-100 text-red-700"
+      : val === "In Progress"
+        ? "bg-amber-100 text-amber-700"
+        : "bg-blue-100 text-blue-700";
 
 export const createColumns = (): ColumnDef<JobCard>[] => [
   {
@@ -32,7 +49,7 @@ export const createColumns = (): ColumnDef<JobCard>[] => [
   },
   {
     id: "jobCardDate",
-    accessorKey: "jobCardDate",
+    accessorFn: (row) => fmtDate(row.jobCardDate),
     header: "Date",
     cell: TextCell,
   },
@@ -80,10 +97,37 @@ export const createColumns = (): ColumnDef<JobCard>[] => [
     },
   },
   {
+    id: "createdBy",
+    accessorKey: "createdBy",
+    header: "Created By",
+    cell: TextCell,
+  },
+  {
+    id: "createdType",
+    accessorKey: "createdType",
+    header: "Created Type",
+    cell: TextCell,
+  },
+  {
+    id: "createdAt",
+    accessorFn: (row) => fmtDate(row.createdAt),
+    header: "Created On",
+    cell: TextCell,
+  },
+  {
     id: "status",
     accessorKey: "status",
     header: "Status",
-    cell: ({ getValue }) => (getValue() === "active" ? "Active" : "Inactive"),
+    cell: ({ getValue }) => {
+      const val = getValue<string>();
+      return (
+        <span
+          className={`rounded px-2 py-1 text-xs font-medium ${statusClass(val)}`}
+        >
+          {val || "—"}
+        </span>
+      );
+    },
   },
   {
     id: "actions",
@@ -95,12 +139,22 @@ export const createColumns = (): ColumnDef<JobCard>[] => [
 
 export const exportColumns: ExportColumn<JobCard>[] = [
   { key: "jobCardNo", header: "Job Card No." },
-  { key: "jobCardDate", header: "Date" },
+  {
+    key: "jobCardDate",
+    header: "Date",
+    format: (v: unknown) => fmtDate(v as string),
+  },
   { key: "customerName", header: "Customer Name" },
-  { key: "mobileNumber", header: "Mobile Number" },
   { key: "vehicleModel", header: "Vehicle Model" },
   { key: "registrationNumber", header: "Reg. No." },
   { key: "serviceAdvisor", header: "Service Advisor" },
   { key: "priority", header: "Priority" },
+  { key: "createdBy", header: "Created By" },
+  { key: "createdType", header: "Created Type" },
+  {
+    key: "createdAt",
+    header: "Created On",
+    format: (v: unknown) => fmtDate(v as string),
+  },
   { key: "status", header: "Status" },
 ];

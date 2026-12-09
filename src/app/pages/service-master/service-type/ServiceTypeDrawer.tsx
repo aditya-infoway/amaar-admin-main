@@ -1,0 +1,182 @@
+import {
+  Dialog,
+  DialogPanel,
+  Transition,
+  TransitionChild,
+} from "@headlessui/react";
+import { XMarkIcon } from "@heroicons/react/24/solid";
+import { Controller, useForm } from "react-hook-form";
+import { Fragment, useState } from "react";
+
+import { Listbox } from "@/components/shared/form/StyledListbox";
+import { Button, Input } from "@/components/ui";
+import { Get } from "@/ApiHelper";
+import { statusOptions } from "../shared/constants";
+import { ServiceType } from "./data";
+
+interface ServiceTypeDrawerProps {
+  isOpen: boolean;
+  close: () => void;
+  serviceType: ServiceType | null;
+  onSave: (serviceType: ServiceType) => void;
+}
+
+export function ServiceTypeDrawer({
+  isOpen,
+  close,
+  serviceType,
+  onSave,
+}: ServiceTypeDrawerProps) {
+  const isEdit = Boolean(serviceType?.id);
+  const [checkingName, setCheckingName] = useState(false);
+
+  const {
+    register,
+    handleSubmit,
+    control,
+    reset,
+    setError,
+    clearErrors,
+    formState: { errors },
+  } = useForm<ServiceType>({
+    values: serviceType ?? undefined,
+  });
+
+  const handleClose = () => {
+    reset();
+    clearErrors();
+    close();
+  };
+
+  // ---- Name company me unique ho ----
+  const checkNameUnique = async (name: string) => {
+    if (!name) return true;
+    setCheckingName(true);
+    try {
+      const response = await Get("master/servicetype/list", {}, false);
+      if (response.data?.success) {
+        const allItems: any[] = response.data.data || [];
+        const isTaken = allItems.some(
+          (item) =>
+            item.serviceTypeName?.trim().toLowerCase() ===
+              name.trim().toLowerCase() &&
+            String(item.serviceTypeId) !== String(serviceType?.id || ""),
+        );
+        return !isTaken;
+      }
+      return true;
+    } catch (error) {
+      return true; // fail-open on client check; server will still validate
+    } finally {
+      setCheckingName(false);
+    }
+  };
+
+  const onSubmit = async (data: ServiceType) => {
+    const isUnique = await checkNameUnique(data.serviceTypeName);
+
+    if (!isUnique) {
+      setError("serviceTypeName", {
+        type: "manual",
+        message: "Name already exists. Please enter a different name.",
+      });
+      return;
+    }
+
+    onSave({ ...data, id: serviceType?.id || "" });
+    handleClose();
+  };
+
+  return (
+    <Transition appear show={isOpen} as={Fragment}>
+      <Dialog as="div" className="relative z-100" onClose={handleClose}>
+        <TransitionChild
+          as="div"
+          enter="ease-out duration-300"
+          enterFrom="opacity-0"
+          enterTo="opacity-100"
+          leave="ease-in duration-200"
+          leaveFrom="opacity-100"
+          leaveTo="opacity-0"
+          className="fixed inset-0 bg-gray-900/50 backdrop-blur-sm transition-opacity dark:bg-black/40"
+        />
+
+        <TransitionChild
+          as={DialogPanel}
+          enter="ease-out transform-gpu transition-transform duration-200"
+          enterFrom="translate-x-full"
+          enterTo="translate-x-0"
+          leave="ease-in transform-gpu transition-transform duration-200"
+          leaveFrom="translate-x-0"
+          leaveTo="translate-x-full"
+          className="dark:bg-dark-700 fixed top-0 right-0 flex h-full w-full max-w-md transform-gpu flex-col bg-white transition-transform duration-200"
+        >
+          {/* Header */}
+          <div className="dark:border-dark-500 bg-primary-600 flex items-center justify-between border-b border-gray-200 px-4 py-4 sm:px-5">
+            <h3 className="dark:text-dark-50 text-lg font-semibold text-white">
+              {isEdit ? "Edit Service Type" : "Create Service Type"}
+            </h3>
+            <Button
+              onClick={handleClose}
+              variant="flat"
+              isIcon
+              className="size-6 rounded-full text-white"
+            >
+              <XMarkIcon className="size-4.5" />
+            </Button>
+          </div>
+
+          <form
+            onSubmit={handleSubmit(onSubmit)}
+            className="flex grow flex-col overflow-hidden"
+          >
+            <div className="hide-scrollbar grow space-y-4 overflow-y-auto px-4 py-4 sm:px-5">
+              {/* Service Name */}
+              <Input
+                {...register("serviceTypeName", {
+                  required: "Service Name is required",
+                  onChange: () => clearErrors("serviceTypeName"),
+                })}
+                label="Service Name"
+                placeholder="Enter service name"
+                error={errors.serviceTypeName?.message}
+                disabled={checkingName}
+              />
+
+              {/* Status */}
+              <Controller
+                control={control}
+                name="status"
+                rules={{ required: "Status is required" }}
+                render={({ field: { value, onChange, ...rest } }) => (
+                  <Listbox
+                    data={statusOptions}
+                    value={
+                      statusOptions.find((item) => item.id === value) || null
+                    }
+                    onChange={(item) => onChange(item.id)}
+                    label="Status"
+                    placeholder="Select status"
+                    displayField="label"
+                    error={errors.status?.message}
+                    {...rest}
+                  />
+                )}
+              />
+            </div>
+
+            {/* Footer */}
+            <div className="dark:border-dark-500 flex justify-end gap-3 border-t border-gray-200 px-4 py-4 sm:px-5">
+              <Button type="button" onClick={handleClose}>
+                Cancel
+              </Button>
+              <Button type="submit" color="primary" disabled={checkingName}>
+                {checkingName ? "Checking..." : isEdit ? "Update" : "Create"}
+              </Button>
+            </div>
+          </form>
+        </TransitionChild>
+      </Dialog>
+    </Transition>
+  );
+}

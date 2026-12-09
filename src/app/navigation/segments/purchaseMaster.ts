@@ -4,8 +4,7 @@ import { NavigationTree } from "@/@types/navigation";
 export const purchaseMaster: NavigationTree = {
   ...baseNavigationObj["purchaseMaster"],
   childs: [
-
-     {
+    {
       id: "master.purchasemaster-label",
       type: "title",
       title: "RFQ ",
@@ -111,7 +110,14 @@ export const purchaseMaster: NavigationTree = {
     {
       id: "purchase_master.list",
       type: "item",
-      path: "/service-master",
+      path: "/service-master/inspection-register",
+      title: "Inspection Register",
+      icon: "purchase_master.purchaseGrr",
+    },
+    {
+      id: "purchase_master.list",
+      type: "item",
+      path: "/service-master/job-card",
       title: "Job Card Register",
       icon: "purchase_master.purchaseGrr",
     },
