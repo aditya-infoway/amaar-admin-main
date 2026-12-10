@@ -47,7 +47,7 @@ interface InspectionFormValues {
 
 const schema = yup.object({
   inspectionNo: yup.string().notRequired(),
-  gatePassNo: yup.string().notRequired(),
+  gatePassNo: yup.string().required("Gate Pass No. is required"),
   inspectionDate: yup.string().required("Inspection Date is required"),
   inspectionTime: yup.string().required("Inspection Time is required"),
   customerName: yup.string().required("Customer Name is required"),
@@ -91,7 +91,11 @@ const emptyFormValues: InspectionFormValues = {
 
 const textareaCls =
   "dark:bg-dark-800 dark:border-dark-500 dark:text-dark-100 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-800 outline-none focus:border-primary-500";
-
+  const RequiredLabel = ({ children }: { children: React.ReactNode }) => (
+    <>
+      {children} <span className="text-red-500">*</span>
+    </>
+  );
 export function InspectionForm() {
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
@@ -117,7 +121,7 @@ export function InspectionForm() {
       }
     })();
   }, []);
-  
+
   const {
     register,
     handleSubmit,
@@ -130,51 +134,55 @@ export function InspectionForm() {
     resolver: yupResolver(schema) as Resolver<InspectionFormValues>,
   });
 
-
-// Create form khulte hi next Inspection No (preview)
-// Create form khulte hi next Inspection No (preview)
-useEffect(() => {
-  if (isEdit) return;
-  (async () => {
-    try {
-      const financialYearId = localStorage.getItem("financialYearId") || "";
-      if (!financialYearId) return;
-      const res = await Get("inspection/next-no", { financialYearId }, false);
-      if (res?.data?.success) {
-        setValue("inspectionNo", res.data.data?.inspectionNo || "");
-      }
-    } catch (error) {
-      // preview na aaye to bhi save chalega
-    }
-  })();
-}, [isEdit, setValue]);
-
-// Edit mode: existing record load
-useEffect(() => {
-  if (!isEdit || !id) return;
-  (async () => {
-    try {
-      const res = await inspectionApi.getById(id);
-      const data = res?.data?.data || res?.data;
-      if (data) {
-        // Purana combined "inspectionDateTime" aaye to date/time me tod do
-        let inspectionDate = data.inspectionDate || "";
-        let inspectionTime = data.inspectionTime || "";
-        if (!inspectionDate && data.inspectionDateTime) {
-          const [d, t] = String(data.inspectionDateTime).split(/[T ]/);
-          inspectionDate = d || "";
-          inspectionTime = (t || "").slice(0, 5);
+  // Create form khulte hi next Inspection No (preview)
+  // Create form khulte hi next Inspection No (preview)
+  useEffect(() => {
+    if (isEdit) return;
+    (async () => {
+      try {
+        const financialYearId = localStorage.getItem("financialYearId") || "";
+        if (!financialYearId) return;
+        const res = await Get("inspection/next-no", { financialYearId }, false);
+        if (res?.data?.success) {
+          setValue("inspectionNo", res.data.data?.inspectionNo || "");
         }
-
-        // photos array form me nahi jaana chahiye
-        const { inspectionPhotos: _photos, ...rest } = data;
-        reset({ ...emptyFormValues, ...rest, inspectionDate, inspectionTime });
+      } catch (error) {
+        // preview na aaye to bhi save chalega
       }
-    } catch {
-      toasterrormsg("Failed to load inspection details");
-    }
-  })();
-}, [id, isEdit, reset]);
+    })();
+  }, [isEdit, setValue]);
+
+  // Edit mode: existing record load
+  useEffect(() => {
+    if (!isEdit || !id) return;
+    (async () => {
+      try {
+        const res = await inspectionApi.getById(id);
+        const data = res?.data?.data || res?.data;
+        if (data) {
+          // Purana combined "inspectionDateTime" aaye to date/time me tod do
+          let inspectionDate = data.inspectionDate || "";
+          let inspectionTime = data.inspectionTime || "";
+          if (!inspectionDate && data.inspectionDateTime) {
+            const [d, t] = String(data.inspectionDateTime).split(/[T ]/);
+            inspectionDate = d || "";
+            inspectionTime = (t || "").slice(0, 5);
+          }
+
+          // photos array form me nahi jaana chahiye
+          const { inspectionPhotos: _photos, ...rest } = data;
+          reset({
+            ...emptyFormValues,
+            ...rest,
+            inspectionDate,
+            inspectionTime,
+          });
+        }
+      } catch {
+        toasterrormsg("Failed to load inspection details");
+      }
+    })();
+  }, [id, isEdit, reset]);
 
   const onSubmit = async (data: InspectionFormValues) => {
     try {
@@ -182,10 +190,10 @@ useEffect(() => {
 
       // photos (multiple) ke liye FormData
       const fd = new FormData();
-Object.entries(data).forEach(([k, v]) => {
-  if (k === "inspectionNo" || k === "inspectionPhotos") return;
-  fd.append(k, (v as string) ?? "");
-});
+      Object.entries(data).forEach(([k, v]) => {
+        if (k === "inspectionNo" || k === "inspectionPhotos") return;
+        fd.append(k, (v as string) ?? "");
+      });
       photos.forEach((f) => fd.append("inspectionPhotos", f));
       if (isEdit && id) fd.append("inspectionId", id);
       else {
@@ -275,7 +283,11 @@ Object.entries(data).forEach(([k, v]) => {
                       if (item?.vehicleNumber)
                         setValue("vehicleNumber", item.vehicleNumber);
                     }}
-                    label="Gate Pass No."
+                    label={
+                      <>
+                        Gate Pass No. <span className="text-red-500">*</span>
+                      </>
+                    }
                     placeholder="Select Gate Pass No."
                     displayField="label"
                     searchFields={["label"]}
@@ -289,7 +301,7 @@ Object.entries(data).forEach(([k, v]) => {
                 name="inspectionDate"
                 render={({ field: { value, onChange } }) => (
                   <DatePicker
-                    label="Inspection Date *"
+                    label={<RequiredLabel>Inspection Date</RequiredLabel>}
                     placeholder="Choose date..."
                     value={value}
                     onChange={(_dates, dateStr) => onChange(dateStr)}
@@ -303,7 +315,7 @@ Object.entries(data).forEach(([k, v]) => {
                 name="inspectionTime"
                 render={({ field: { value, onChange } }) => (
                   <DatePicker
-                    label="Inspection Time *"
+                    label={<RequiredLabel>Inspection Time</RequiredLabel>}
                     placeholder="Choose time..."
                     value={value}
                     onChange={(_dates, timeStr) => onChange(timeStr)}
@@ -320,7 +332,7 @@ Object.entries(data).forEach(([k, v]) => {
 
               <Input
                 {...register("customerName")}
-                label="Customer Name *"
+                label={<RequiredLabel>Customer Name</RequiredLabel>}
                 placeholder="Enter customer name"
                 error={errors.customerName?.message}
               />
@@ -333,7 +345,7 @@ Object.entries(data).forEach(([k, v]) => {
             <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
               <Input
                 {...register("vehicleNumber")}
-                label="Vehicle Number *"
+                label={<RequiredLabel>Vehicle Number</RequiredLabel>}
                 placeholder="Enter Vehicle Number"
                 error={errors.vehicleNumber?.message}
               />

@@ -904,6 +904,35 @@ const protectedRoutes: RouteObject = {
                 },
               ],
             },
+           {
+  path: "parts-issue",
+  children: [
+    {
+      index: true,
+      lazy: async () => ({
+        Component: (
+          await import("@/app/pages/service-master/parts-issue/index")
+        ).default,
+      }),
+    },
+    {
+      path: "create",
+      lazy: async () => ({
+        Component: (
+          await import("@/app/pages/service-master/parts-issue/partsissues")
+        ).PartsIssueForm,
+      }),
+    },
+    {
+      path: "edit/:id",
+      lazy: async () => ({
+        Component: (
+          await import("@/app/pages/service-master/parts-issue/partsissues")
+        ).PartsIssueForm,
+      }),
+    },
+  ],
+},
           ],
         },
         {

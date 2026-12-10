@@ -1,0 +1,23 @@
+export interface PartsIssue {
+  id: string;
+  issueNo: string;
+  issueDate: string;
+  jobCardNo: string;
+  totalItems: number;
+  totalQty: number;
+  createdBy?: string;
+  createdType?: string;
+  createdAt?: string;
+}
+
+export const mapApiPartsIssueToPartsIssue = (item: any): PartsIssue => ({
+  id: String(item.partsIssueId ?? item.id ?? ""),
+  issueNo: item.issueNo ?? "",
+  issueDate: item.issueDate ?? item.created ?? "",
+  jobCardNo: item.jobCardNo ?? "",
+  totalItems: Number(item.totalItems ?? 0),
+  totalQty: Number(item.totalQty ?? 0),
+  createdBy: item.createdBy || "",
+  createdType: item.createdType || "",
+  createdAt: item.created,
+});

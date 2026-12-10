@@ -121,5 +121,12 @@ export const purchaseMaster: NavigationTree = {
       title: "Job Card Register",
       icon: "purchase_master.purchaseGrr",
     },
+     {
+      id: "purchase_master.list",
+      type: "item",
+      path: "/service-master/parts-issue",
+      title: "Parts Issue ",
+      icon: "purchase_master.purchaseGrr",
+    },
   ],
 };
