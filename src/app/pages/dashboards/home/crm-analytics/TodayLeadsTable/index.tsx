@@ -9,7 +9,7 @@ import {
   useReactTable,
 } from "@tanstack/react-table";
 import clsx from "clsx";
-import { useRef, useState } from "react";
+import { useEffect, useState, useRef } from "react"; // Ensure useRef is imported
 
 // Import Dependencies
 import { CollapsibleSearch } from "@/components/shared/CollapsibleSearch";
@@ -22,23 +22,64 @@ import { fuzzyFilter } from "@/utils/react-table/fuzzyFilter";
 import { useSkipper } from "@/utils/react-table/useSkipper";
 import { MenuAction } from "./MenuActions";
 import { columns } from "./columns";
-import { appointmentsList } from "./fakeData";
 import { getUserAgentBrowser } from "@/utils/dom/getUserAgentBrowser";
-
+import { Get } from "../../../../../../ApiHelper";
 // ----------------------------------------------------------------------
 
 const isSafari = getUserAgentBrowser() === "Safari";
+export interface Appointment {
+  user_id: string;
+  name: string;
+  avatar?: string;
+  location: string;
+  datetime: string;
+  status: "pending" | "cancelled";
+}
 
 export function TodayLeadsTable() {
   const [autoResetPageIndex, skipAutoResetPageIndex] = useSkipper();
   const theadRef = useRef<HTMLTableSectionElement>(null);
-
   const { height: theadHeight } = useBoxSize({ ref: theadRef });
 
-  const [appointments, setAppointments] = useState([...appointmentsList]);
-
+  // Now this will work because Appointment is defined above
+  const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [loading, setLoading] = useState(true);
   const [globalFilter, setGlobalFilter] = useState("");
   const [sorting, setSorting] = useState<SortingState>([]);
+
+ useEffect(() => {
+    const fetchTodayLeads = async () => {
+      try {
+        // 2. Use the Get utility instead of fetch
+        // The endpoint is "followup/today-leads" (no leading slash)
+        const response = await Get("followup/today-leads", {}, false);
+        
+        // Axios wraps the response in a "data" object
+        const result = response.data; 
+
+        if (result.success) {
+          const formattedData: Appointment[] = result.data.map((item: any) => ({
+            user_id: String(item.leadId),
+            name: item.name,
+            avatar: undefined, 
+            location: `${item.city || 'N/A'} - ${item.modelName || 'N/A'}`, 
+            datetime: new Date(item.nextFollowupDate).getTime().toString(),
+            // Update this based on your actual statuses
+            status: item.status === "Attend" ? "pending" : "pending", 
+          }));
+          setAppointments(formattedData);
+        }
+      } catch (error) {
+        console.error("Failed to fetch today's leads", error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchTodayLeads();
+  }, []);
+
+  // ... rest of the table logic
 
   const table = useReactTable({
     data: appointments,
