@@ -33,6 +33,7 @@ interface ItemOption {
   hsnCode?: string;
   unit?: string;
   itemLocation?: string;
+    locationName?: string;
   itemCategory?: string;
 }
 
@@ -169,8 +170,8 @@ export function PartsIssueForm() {
               itemName: r.itemName,
               hsnCode: r.hsnCode ?? r.hsn ?? "",
               unit: r.unit ?? r.unitName ?? r.uom ?? "",
-              itemLocation:
-                r.itemLocation ?? r.locationName ?? r.location ?? "",
+               itemLocation: r.itemLocation ?? "",
+              locationName: r.locationName ?? "",
               itemCategory:
                 r.itemCategory ?? r.categoryName ?? r.category ?? "",
             })),
@@ -492,7 +493,7 @@ export function PartsIssueForm() {
             </div>
             <div className="min-w-[120px] flex-1">
               <label className={smallLabelCls}>Item Location</label>
-              <Input value={selectedItem?.itemLocation || ""} disabled />
+           <Input value={selectedItem?.locationName || ""} disabled />
             </div>
             <div className="min-w-[120px] flex-1">
               <label className={smallLabelCls}>Item Category</label>
@@ -598,7 +599,7 @@ export function PartsIssueForm() {
                         </td>
                         <td className="px-4 py-3 text-sm">{row.unit || "—"}</td>
                         <td className="px-4 py-3 text-sm">
-                          {row.itemLocation || "—"}
+                       {row.locationName || "—"}
                         </td>
                         <td className="text-primary-600 px-4 py-3 text-sm font-bold">
                           {row.qty}

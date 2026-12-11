@@ -3,6 +3,7 @@ export interface PartsIssue {
   issueNo: string;
   issueDate: string;
   jobCardNo: string;
+  jobCardId?: string;          // NEW
   totalItems: number;
   partsIssueIds?: string[];
   totalQty: number;
@@ -16,6 +17,7 @@ export const mapApiPartsIssueToPartsIssue = (item: any): PartsIssue => ({
   issueNo: item.issueNo ?? "",
   issueDate: item.issueDate ?? item.created ?? "",
   jobCardNo: item.jobCardNo ?? "",
+  jobCardId: item.jobCardId != null ? String(item.jobCardId) : undefined,  // NEW
   totalItems: Number(item.totalItems ?? 0),
   totalQty: Number(item.totalQty ?? 0),
   createdBy: item.createdBy || "",
