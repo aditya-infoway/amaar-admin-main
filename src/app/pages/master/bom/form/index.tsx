@@ -558,14 +558,15 @@ function BOMTreeNode({
             {item.itemCode}
           </span>
           <span className="dark:text-dark-300 text-xs text-gray-500">
-            {item.itemName}
+            {item.itemName} 
           </span>
         </div>
 
         {/* Qty and Weight */}
+            {/* Qty and Weight */}
         <div className="flex shrink-0 items-center gap-2 pl-4">
           <span className="dark:text-dark-300 text-xs font-semibold text-gray-600">
-            Qty: {item.quantity}
+            Qty: {item.quantity} {item.unit} <span className="mx-1 text-gray-400">|</span>
           </span>
           <span className="text-primary-600 dark:text-primary-400 text-xs font-semibold">
             Wt: {computeTotalWeight(item).toFixed(2)} kg

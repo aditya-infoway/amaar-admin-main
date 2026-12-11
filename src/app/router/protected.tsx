@@ -690,6 +690,7 @@ const protectedRoutes: RouteObject = {
                 },
               ],
             },
+
             {
               path: "purchase-grr",
               children: [
@@ -796,80 +797,144 @@ const protectedRoutes: RouteObject = {
             },
           ],
         },
-{
-              path: "RFQ",
+        {
+          path: "RFQ",
+          children: [
+            {
+              path: "request-for-quotation",
               children: [
                 {
-                  path: "request-for-quotation",
-                  children: [
-                    {
-                      index: true,
-                      lazy: async () => ({
-                        Component: (
-                          await import("@/app/pages/RFQ/request-for-quotation") 
-                        ).default,
-                      }),
-                    },
-                    {
-                      path: "create",
-                      lazy: async () => ({
-                        Component: (
-                          await import("@/app/pages/RFQ/request-for-quotation/form") 
-                        ).default,
-                      }),
-                    },
-                    {
-                      path: "edit/:id",
-                      lazy: async () => ({
-                        Component: (
-                          await import("@/app/pages/RFQ/request-for-quotation/form") 
-                        ).default,
-                      }),
-                    },
-                  ],
-                },
-                 {
-                  path: "received-quotation",
+                  index: true,
                   lazy: async () => ({
                     Component: (
-                      await import(
-                        "@/app/pages/RFQ/received-quotation/ReceivedQuotation"
-                      )
+                      await import("@/app/pages/RFQ/request-for-quotation")
                     ).default,
                   }),
                 },
-              ], // <-- YEH BRACKET MISSING THA
-            },   // <-- YEH CURLY BRACE MISSING THA
+                {
+                  path: "create",
+                  lazy: async () => ({
+                    Component: (
+                      await import("@/app/pages/RFQ/request-for-quotation/form")
+                    ).default,
+                  }),
+                },
+                {
+                  path: "edit/:id",
+                  lazy: async () => ({
+                    Component: (
+                      await import("@/app/pages/RFQ/request-for-quotation/form")
+                    ).default,
+                  }),
+                },
+              ],
+            },
+            {
+              path: "received-quotation",
+              lazy: async () => ({
+                Component: (
+                  await import("@/app/pages/RFQ/received-quotation/ReceivedQuotation")
+                ).default,
+              }),
+            },
+          ], // <-- YEH BRACKET MISSING THA
+        }, // <-- YEH CURLY BRACE MISSING THA
 
         {
           path: "service-master",
           children: [
+            // ---- Job Card ----
             {
-              index: true,
-              lazy: async () => ({
-                Component: (await import("@/app/pages/service-master/index"))
-                  .default,
-              }),
+              path: "job-card",
+              children: [
+                {
+                  index: true,
+                  lazy: async () => ({
+                    Component: (
+                      await import("@/app/pages/service-master/job-card")
+                    ).default,
+                  }),
+                },
+                {
+                  path: "create",
+                  lazy: async () => ({
+                    Component: (
+                      await import("@/app/pages/service-master/job-card/JobCardForm")
+                    ).JobCardForm,
+                  }),
+                },
+                {
+                  path: "edit/:id",
+                  lazy: async () => ({
+                    Component: (
+                      await import("@/app/pages/service-master/job-card/JobCardForm")
+                    ).JobCardForm,
+                  }),
+                },
+              ],
             },
+
+            // ---- Inspection ----
             {
-              path: "create",
-              lazy: async () => ({
-                Component: (
-                  await import("@/app/pages/service-master/JobCardForm")
-                ).JobCardForm, // Note: We are using the named export here as you did for AccountForm
-              }),
+              path: "inspection-register",
+              children: [
+                {
+                  index: true,
+                  lazy: async () => ({
+                    Component: (
+                      await import("@/app/pages/service-master/inspection-register")
+                    ).default,
+                  }),
+                },
+                {
+                  path: "create",
+                  lazy: async () => ({
+                    Component: (
+                      await import("@/app/pages/service-master/inspection-register/InspectionForm")
+                    ).InspectionForm,
+                  }),
+                },
+                {
+                  path: "edit/:id",
+                  lazy: async () => ({
+                    Component: (
+                      await import("@/app/pages/service-master/inspection-register/InspectionForm")
+                    ).InspectionForm,
+                  }),
+                },
+              ],
             },
-            {
-              path: "edit/:id",
-              lazy: async () => ({
-                Component: (
-                  await import("@/app/pages/service-master/JobCardForm")
-                ).JobCardForm,
-              }),
-            },
+           {
+  path: "parts-issue",
+  children: [
+    {
+      index: true,
+      lazy: async () => ({
+        Component: (
+          await import("@/app/pages/service-master/parts-issue/index")
+        ).default,
+      }),
+    },
+    {
+      path: "create",
+      lazy: async () => ({
+        Component: (
+          await import("@/app/pages/service-master/parts-issue/partsissues")
+        ).PartsIssueForm,
+      }),
+    },
+    {
+      path: "edit/:id",
+      lazy: async () => ({
+        Component: (
+          await import("@/app/pages/service-master/parts-issue/partsissues")
+        ).PartsIssueForm,
+      }),
+    },
+  ],
+},
           ],
         },
-
         {
           path: "stock-report",
           children: [
@@ -1049,7 +1114,49 @@ const protectedRoutes: RouteObject = {
             },
           ],
         },
-
+        {
+          path: "service-master",
+          children: [
+            // {
+            //   index: true,
+            //   lazy: async () => ({
+            //     Component: (await import("@/app/pages/service-master/index"))
+            //       .default,
+            //   }),
+            // },
+            {
+              path: "job-type",
+              lazy: async () => ({
+                Component: (await import("@/app/pages/service-master/job-type"))
+                  .default,
+              }),
+            },
+            {
+              path: "service-type",
+              lazy: async () => ({
+                Component: (
+                  await import("@/app/pages/service-master/service-type")
+                ).default,
+              }),
+            },
+            {
+              path: "labour-code",
+              lazy: async () => ({
+                Component: (
+                  await import("@/app/pages/service-master/labour-code")
+                ).default,
+              }),
+            },
+            {
+              path: "complaint-master",
+              lazy: async () => ({
+                Component: (
+                  await import("@/app/pages/service-master/complaint-master")
+                ).default,
+              }),
+            },
+          ],
+        },
         // Followups
         {
           path: "followups",

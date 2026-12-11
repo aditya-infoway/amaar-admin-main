@@ -2,50 +2,38 @@
 
 export interface JobCard {
   id: string;
-  jobCardDate: string;
-  jobCardType: string;
   jobCardNo: string;
-  gateEntryNo: string;
+  jobCardDate: string;
+  jobCardTime: string;
+  inspectionId: string;
+  gatePassNo: string;
   customerName: string;
-  mobileNumber: string;
-  gstin: string;
-  vehicleProduct: string;
-  chassisNumber: string;
-  registrationNumber: string;
+  vehicleNumber: string;
+  registrationNumber: string; // list me "Reg. No." (vehicleNumber jaisi hi value)
   vehicleModel: string;
-  odometerReading: string;
-  complaintDetails: string;
-  serviceCategory: string;
-  initialInspectionRemarks: string;
-  diagnosis: string;
-  serviceAdvisor: string;
-  supervision: string;
   priority: string;
-  expectedDeliveryDate: string;
-  status: string;
+  serviceAdvisor: string;
+  status: string; // jobCardStatus: Open / In Progress / ...
+  createdBy: string;
+  createdType: string;
+  createdAt: string;
 }
 
 export const mapApiJobCardToJobCard = (apiData: any): JobCard => ({
-  id: String(apiData.id || apiData.jobCardId || ""),
-  jobCardDate: apiData.jobCardDate || "",
-  jobCardType: apiData.jobCardType || "",
-  jobCardNo: apiData.jobCardNo || "",
-  gateEntryNo: apiData.gateEntryNo || "",
-  customerName: apiData.customerName || "",
-  mobileNumber: apiData.mobileNumber || "",
-  gstin: apiData.gstin || "",
-  vehicleProduct: apiData.vehicleProduct || "",
-  chassisNumber: apiData.chassisNumber || "",
-  registrationNumber: apiData.registrationNumber || "",
-  vehicleModel: apiData.vehicleModel || "",
-  odometerReading: apiData.odometerReading || "",
-  complaintDetails: apiData.complaintDetails || "",
-  serviceCategory: apiData.serviceCategory || "",
-  initialInspectionRemarks: apiData.initialInspectionRemarks || "",
-  diagnosis: apiData.diagnosis || "",
-  serviceAdvisor: apiData.serviceAdvisor || "",
-  supervision: apiData.supervision || "",
-  priority: apiData.priority || "Normal",
-  expectedDeliveryDate: apiData.expectedDeliveryDate || "",
-  status: apiData.status || "active",
+  id: String(apiData.jobCardId ?? apiData.id ?? ""),
+  jobCardNo: apiData.jobCardNo ?? "",
+  jobCardDate: apiData.jobCardDate ?? "",
+  jobCardTime: apiData.jobCardTime ?? "",
+  inspectionId: String(apiData.inspectionId ?? ""),
+  gatePassNo: apiData.gatePassNo ?? "",
+  customerName: apiData.customerName ?? "",
+  vehicleNumber: apiData.vehicleNumber ?? "",
+  registrationNumber: apiData.registrationNumber ?? apiData.vehicleNumber ?? "",
+  vehicleModel: apiData.vehicleModel ?? "",
+  priority: apiData.priority ?? "Normal",
+  serviceAdvisor: apiData.serviceAdvisor ?? "",
+  status: apiData.jobCardStatus ?? "",
+  createdBy: apiData.createdBy ?? "",
+  createdType: apiData.createdType ?? "",
+  createdAt: apiData.created ?? "",
 });

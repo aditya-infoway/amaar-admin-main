@@ -152,5 +152,37 @@ export const master: NavigationTree = {
       path: "/lead-master/work-order/indent",
       title: "Indent",
     },
+
+      // Lead Master section
+    { id: "divider-service-master", type: "divider" },
+    {
+      id: "master.serviceMaster-label",
+      type: "title",
+      title: "Service Master",
+    },
+    {
+      id: "serviceMaster.job-type",
+      type: "item",
+      path: "/service-master/job-type",
+      title: "Job Type",
+    },
+    {
+      id: "serviceMaster.service-type",
+      type: "item",
+      path: "/service-master/service-type",
+      title: "Service Type",
+    },
+    {
+      id: "serviceMaster.labour-code",
+      type: "item",
+      path: "/service-master/labour-code",
+      title: "Labour Code",
+    },
+     {
+      id: "serviceMaster.complaint-master",
+      type: "item",
+      path: "/service-master/complaint-master",
+      title: "Complaint Master",
+    },
   ],
 };
