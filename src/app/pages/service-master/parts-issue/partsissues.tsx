@@ -54,7 +54,8 @@ const formatDateForApi = (date: Date) => {
   return `${date.getFullYear()}-${p(date.getMonth() + 1)}-${p(date.getDate())}`;
 };
 
-const labelCls = "dark:text-dark-300 mb-1 block text-sm font-medium text-gray-700";
+const labelCls =
+  "dark:text-dark-300 mb-1 block text-sm font-medium text-gray-700";
 const smallLabelCls = "text-xs text-gray-500";
 
 export function PartsIssueForm() {
@@ -168,8 +169,10 @@ export function PartsIssueForm() {
               itemName: r.itemName,
               hsnCode: r.hsnCode ?? r.hsn ?? "",
               unit: r.unit ?? r.unitName ?? r.uom ?? "",
-              itemLocation: r.itemLocation ?? r.locationName ?? r.location ?? "",
-              itemCategory: r.itemCategory ?? r.categoryName ?? r.category ?? "",
+              itemLocation:
+                r.itemLocation ?? r.locationName ?? r.location ?? "",
+              itemCategory:
+                r.itemCategory ?? r.categoryName ?? r.category ?? "",
             })),
           );
         } else {
@@ -193,7 +196,11 @@ export function PartsIssueForm() {
   useEffect(() => {
     (async () => {
       try {
-        const res = await Get("master/employee/list", { _t: Date.now() }, false);
+        const res = await Get(
+          "master/employee/list",
+          { _t: Date.now() },
+          false,
+        );
         if (res?.data?.success) {
           const list: any[] = Array.isArray(res.data.data) ? res.data.data : [];
           setManagers(
@@ -357,9 +364,9 @@ export function PartsIssueForm() {
     () =>
       Boolean(
         selectedItem &&
-          qty !== "" &&
-          Number(qty) > 0 &&
-          Number.isInteger(Number(qty)),
+        qty !== "" &&
+        Number(qty) > 0 &&
+        Number.isInteger(Number(qty)),
       ),
     [selectedItem, qty],
   );
@@ -547,9 +554,9 @@ export function PartsIssueForm() {
               Staged Items
             </h3>
 
-        <div className="max-h-80 overflow-auto rounded-lg border border-gray-200 dark:border-dark-600">
-  <table className="dark:divide-dark-600 min-w-full divide-y divide-gray-200">
-    <thead className="dark:bg-dark-700 sticky top-0 z-10 bg-gray-50">
+            <div className="dark:border-dark-600 max-h-80 overflow-auto rounded-lg border border-gray-200">
+              <table className="dark:divide-dark-600 min-w-full divide-y divide-gray-200">
+                <thead className="dark:bg-dark-700 sticky top-0 z-10 bg-gray-50">
                   <tr>
                     {[
                       "Item Code",

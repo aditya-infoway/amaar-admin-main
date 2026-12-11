@@ -7,7 +7,7 @@ import {
 import { XMarkIcon } from "@heroicons/react/24/solid";
 import { Controller, useForm } from "react-hook-form";
 import { Fragment, useEffect, useState } from "react";
-
+import { Combobox } from "@/components/shared/form/StyledCombobox";
 import { Listbox } from "@/components/shared/form/StyledListbox";
 import { Button, Input } from "@/components/ui";
 import { Get, toasterrormsg } from "@/ApiHelper";
@@ -121,6 +121,7 @@ export function LabourCodeDrawer({
       ...data,
       labourCode: data.labourCode.trim(),
       labourName: data.labourName.trim(),
+      hsnCode: data.hsnCode.trim(),
       id: labourCode?.id || "",
       labourId: isEdit ? labourCode?.labourId || "" : nextLabourId,
     });
@@ -128,7 +129,7 @@ export function LabourCodeDrawer({
   };
 
   // Listbox ko ek hi pattern me render karne ke liye helper
-  const renderListbox = (
+  const renderCombobox = (
     name:
       | "labourCategory"
       | "department"
@@ -144,16 +145,17 @@ export function LabourCodeDrawer({
       control={control}
       name={name}
       rules={{ required: requiredMsg }}
-      render={({ field: { value, onChange, ...rest } }) => (
-        <Listbox
+      render={({ field: { value, onChange } }) => (
+        <Combobox
           data={options}
           value={options.find((item) => item.id === value) || null}
-          onChange={(item) => onChange(item.id)}
+          onChange={(item: { id: string; label: string } | null) =>
+            onChange(item?.id ?? "")
+          }
           label={label}
           placeholder={placeholder}
           displayField="label"
           error={errors[name]?.message as string | undefined}
-          {...rest}
         />
       )}
     />
@@ -224,7 +226,19 @@ export function LabourCodeDrawer({
                 error={errors.labourCode?.message}
                 disabled={checking}
               />
-
+              {/* HSN Code */}
+              <Input
+                {...register("hsnCode", {
+                  required: "HSN Code is required",
+                  pattern: {
+                    value: /^\d{4}(\d{2})?(\d{2})?$/,
+                    message: "HSN Code 4, 6 ya 8 digits ka hona chahiye",
+                  },
+                })}
+                label="HSN Code"
+                placeholder="Enter HSN code"
+                error={errors.hsnCode?.message}
+              />
               {/* Labour Name */}
               <Input
                 {...register("labourName", {
@@ -235,7 +249,7 @@ export function LabourCodeDrawer({
                 error={errors.labourName?.message}
               />
 
-              {renderListbox(
+              {renderCombobox(
                 "labourCategory",
                 "Labour Category",
                 "Select category",
@@ -243,14 +257,13 @@ export function LabourCodeDrawer({
                 "Labour category is required",
               )}
 
-              {renderListbox(
+              {renderCombobox(
                 "department",
                 "Department",
                 "Select department",
                 labourDepartmentOptions,
                 "Department is required",
               )}
-
               {/* Vehicle Type (multiple checkbox) */}
               <Controller
                 control={control}
@@ -300,23 +313,36 @@ export function LabourCodeDrawer({
                 )}
               />
 
-              {renderListbox(
+              {renderCombobox(
                 "labourUnit",
                 "Labour Unit",
                 "Select unit",
                 labourUnitOptions,
                 "Labour unit is required",
               )}
-
-              {renderListbox(
+              {renderCombobox(
                 "rateType",
                 "Rate Type",
                 "Select rate type",
                 labourRateTypeOptions,
                 "Rate type is required",
               )}
-
-              {renderListbox(
+              {/* Labour Charge */}
+              <Input
+                {...register("labourCharge", {
+                  required: "Labour Charge is required",
+                  validate: (v) =>
+                    (!isNaN(Number(v)) && Number(v) >= 0) ||
+                    "Labour Charge must be 0 or more",
+                })}
+                type="number"
+                min={0}
+                step="0.01"
+                label="Labour Charge (₹)"
+                placeholder="Enter labour charge"
+                error={errors.labourCharge?.message}
+              />
+              {renderCombobox(
                 "taxPercent",
                 "Tax",
                 "Select tax",
@@ -329,18 +355,19 @@ export function LabourCodeDrawer({
                 control={control}
                 name="status"
                 rules={{ required: "Status is required" }}
-                render={({ field: { value, onChange, ...rest } }) => (
-                  <Listbox
+                render={({ field: { value, onChange } }) => (
+                  <Combobox
                     data={statusOptions}
                     value={
                       statusOptions.find((item) => item.id === value) || null
                     }
-                    onChange={(item) => onChange(item.id)}
+                    onChange={(item: { id: string; label: string } | null) =>
+                      onChange(item?.id ?? "")
+                    }
                     label="Status"
                     placeholder="Select status"
                     displayField="label"
                     error={errors.status?.message}
-                    {...rest}
                   />
                 )}
               />

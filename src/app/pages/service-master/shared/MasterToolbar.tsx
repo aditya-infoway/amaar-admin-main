@@ -22,6 +22,7 @@ interface MasterToolbarProps<T> {
   onExportExcel: () => void;
   onExportPdf: () => void;
   filterPanel?: ReactNode;
+    extraActions?: ReactNode;
 }
 
 export function MasterToolbar<T>({
@@ -35,6 +36,7 @@ export function MasterToolbar<T>({
   onExportExcel,
   onExportPdf,
   filterPanel,
+    extraActions, 
 }: MasterToolbarProps<T>) {
   return (
     <div className="table-toolbar px-(--margin-x) pt-4">
@@ -69,6 +71,7 @@ export function MasterToolbar<T>({
             <DocumentArrowDownIcon className="size-4 text-error-600" />
             <span>PDF</span>
           </Button>
+           {extraActions}
           <Button
             color="primary"
             className="h-9 gap-2 rounded-md px-4 text-sm"

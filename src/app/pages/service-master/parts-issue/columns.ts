@@ -20,13 +20,13 @@ const fmtDate = (value?: string) => {
 
 export const columns: ColumnDef<PartsIssue>[] = [
   { id: "select", header: SelectHeader, cell: SelectCell, enableSorting: false },
-  { id: "issueNo", accessorKey: "issueNo", header: "Issue No.", cell: TextCell },
-  {
-    id: "issueDate",
-    accessorFn: (row) => fmtDate(row.issueDate),
-    header: "Issue Date",
-    cell: TextCell,
-  },
+  // { id: "issueNo", accessorKey: "issueNo", header: "Issue No.", cell: TextCell },
+  // {
+  //   id: "issueDate",
+  //   accessorFn: (row) => fmtDate(row.issueDate),
+  //   header: "Issue Date",
+  //   cell: TextCell,
+  // },
   { id: "jobCardNo", accessorKey: "jobCardNo", header: "Job Card No.", cell: TextCell },
   { id: "totalItems", accessorKey: "totalItems", header: "Total Items", cell: TextCell },
   { id: "totalQty", accessorKey: "totalQty", header: "Total Qty", cell: TextCell },
@@ -42,8 +42,8 @@ export const columns: ColumnDef<PartsIssue>[] = [
 ];
 
 export const exportColumns: ExportColumn<PartsIssue>[] = [
-  { key: "issueNo", header: "Issue No." },
-  { key: "issueDate", header: "Issue Date", format: (v: unknown) => fmtDate(v as string) },
+  // { key: "issueNo", header: "Issue No." },
+  // { key: "issueDate", header: "Issue Date", format: (v: unknown) => fmtDate(v as string) },
   { key: "jobCardNo", header: "Job Card No." },
   { key: "totalItems", header: "Total Items" },
   { key: "totalQty", header: "Total Qty" },

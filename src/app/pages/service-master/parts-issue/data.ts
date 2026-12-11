@@ -4,6 +4,7 @@ export interface PartsIssue {
   issueDate: string;
   jobCardNo: string;
   totalItems: number;
+  partsIssueIds?: string[];
   totalQty: number;
   createdBy?: string;
   createdType?: string;

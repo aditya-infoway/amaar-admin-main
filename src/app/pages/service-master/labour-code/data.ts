@@ -57,12 +57,14 @@ export interface LabourCode {
   id: string;
   labourId: string; // FY wala number, jaise 26-27/001
   labourCode: string;
+  hsnCode: string;
   labourName: string;
   labourCategory: string;
   department: string;
   vehicleTypes: string[];
   labourUnit: string;
   rateType: string;
+  labourCharge: string;
   taxPercent: string;
   createdBy?: string;
   createdType?: string;
@@ -74,12 +76,14 @@ export const emptyLabourCode = (): LabourCode => ({
   id: "",
   labourId: "",
   labourCode: "",
+  hsnCode: "",
   labourName: "",
   labourCategory: "",
   department: "",
   vehicleTypes: [],
   labourUnit: "",
   rateType: "",
+  labourCharge: "",
   taxPercent: "0",
   createdBy: "",
   createdType: "",
@@ -91,6 +95,7 @@ export const mapApiLabourCodeToLabourCode = (item: any): LabourCode => ({
   id: String(item.labourCodeId),
   labourId: item.labourId || "",
   labourCode: item.labourCode || "",
+  hsnCode: item.hsnCode || "",
   labourName: item.labourName || "",
   labourCategory: item.labourCategory || "",
   department: item.department || "",
@@ -102,6 +107,8 @@ export const mapApiLabourCodeToLabourCode = (item: any): LabourCode => ({
     : [],
   labourUnit: item.labourUnit || "",
   rateType: item.rateType || "",
+  labourCharge:
+    item.labourCharge != null ? String(Number(item.labourCharge)) : "0",
   taxPercent: item.taxPercent != null ? String(Number(item.taxPercent)) : "0",
   createdBy: item.createdBy || "",
   createdType: item.createdType || "",

@@ -50,6 +50,12 @@ export const columns: ColumnDef<LabourCode>[] = [
     cell: TextCell,
   },
   {
+  id: "hsnCode",
+  accessorKey: "hsnCode",
+  header: "HSN Code",
+  cell: TextCell,
+},
+  {
     id: "labourCategory",
     accessorFn: (row) =>
       getOptionLabel(labourCategoryOptions, row.labourCategory),
@@ -81,6 +87,12 @@ export const columns: ColumnDef<LabourCode>[] = [
     header: "Rate Type",
     cell: TextCell,
   },
+  {
+  id: "labourCharge",
+  accessorFn: (row) => `₹${row.labourCharge}`,
+  header: "Labour Charge",
+  cell: TextCell,
+},
   {
     id: "taxPercent",
     accessorFn: (row) => `${row.taxPercent}%`,
@@ -129,6 +141,7 @@ export const exportColumns: ExportColumn<LabourCode>[] = [
   { key: "labourId", header: "Labour ID" },
   { key: "labourCode", header: "Labour Code" },
   { key: "labourName", header: "Labour Name" },
+  { key: "hsnCode", header: "HSN Code" },
   {
     key: "labourCategory",
     header: "Category",
@@ -154,6 +167,7 @@ export const exportColumns: ExportColumn<LabourCode>[] = [
     header: "Rate Type",
     format: (v: unknown) => getOptionLabel(labourRateTypeOptions, String(v)),
   },
+  { key: "labourCharge", header: "Labour Charge", format: (v: unknown) => `₹${v}` },
   { key: "taxPercent", header: "Tax", format: (v: unknown) => `${v}%` },
   { key: "createdBy", header: "Created By" },
   { key: "createdType", header: "Created Type" },

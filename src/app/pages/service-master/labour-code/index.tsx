@@ -94,12 +94,14 @@ export default function LabourCodePage() {
   const handleSave = async (item: LabourCode) => {
     const payload: any = {
       labourCode: item.labourCode,
+        hsnCode: item.hsnCode,
       labourName: item.labourName,
       labourCategory: item.labourCategory,
       department: item.department,
       vehicleTypes: item.vehicleTypes.join(","),
       labourUnit: item.labourUnit,
       rateType: item.rateType,
+      labourCharge: Number(item.labourCharge),
       taxPercent: Number(item.taxPercent),
       status: item.status,
     };
