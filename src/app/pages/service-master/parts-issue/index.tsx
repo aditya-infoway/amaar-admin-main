@@ -21,6 +21,8 @@ import { columns, exportColumns } from "./columns";
 import { PartsIssue, mapApiPartsIssueToPartsIssue } from "./data";
 import { PartsIssueDrawer } from "./PartsIssueDrawer";
 import { LabourIssueDrawer } from "./LabourIssueDrawer";
+
+
 export default function PartsIssuePage() {
   const navigate = useNavigate();
   const [data, setData] = useState<PartsIssue[]>([]);
@@ -33,84 +35,85 @@ export default function PartsIssuePage() {
   // const [filterIssueNo, setFilterIssueNo] = useState("");
   const [filterJobCardNo, setFilterJobCardNo] = useState("");
   const [drawerOpen, setDrawerOpen] = useState(false);
- const [viewing, setViewing] = useState<PartsIssue | null>(null);
-const fetchAll = async () => {
-  setLoading(true);
-  try {
-    const [pi, lb, jc] = await Promise.all([
-      Get("partsissue/list", {}, false),
-      Get("partsissue/labour/list", {}, false).catch(() => null),
-      Get("job-card/list", {}, false).catch(() => null),
-    ]);
+  const [viewing, setViewing] = useState<PartsIssue | null>(null);
+  const fetchAll = async () => {
+    setLoading(true);
+    try {
+      const [pi, lb, jc] = await Promise.all([
+        Get("partsissue/list", {}, false),
+        Get("partsissue/labour/list", {}, false).catch(() => null),
+        Get("job-card/list", {}, false).catch(() => null),
+      ]);
 
-    if (!pi.data?.success) {
-      toasterrormsg(pi.data?.message || "Failed to fetch parts issues.");
-      return;
-    }
-
-    // jobCardId <-> jobCardNo
-    const jobNoById = new Map<string, string>();
-    const idByJobNo = new Map<string, string>();
-    (jc?.data?.data || []).forEach((j: any) => {
-      const id = String(j.jobCardId ?? j.id);
-      const no = String(j.jobCardNo ?? j.jobCardNumber ?? j.jobNo ?? id);
-      jobNoById.set(id, no);
-      idByJobNo.set(no, id);
-    });
-
-    // job card wise ek hi row
-    const byJob = new Map<string, PartsIssue>();
-
-    (pi.data.data || [])
-      .map(mapApiPartsIssueToPartsIssue)
-      .forEach((p: PartsIssue) => {
-        const key = p.jobCardNo;
-        const cur = byJob.get(key);
-        if (cur) {
-          cur.totalItems = cur.totalItems + p.totalItems;
-          cur.totalQty = cur.totalQty + p.totalQty;
-          cur.partsIssueIds!.push(p.id);
-          if (!cur.jobCardId) cur.jobCardId = p.jobCardId || idByJobNo.get(key) || "";
-        } else {
-          byJob.set(key, {
-            ...p,
-            id: `jc-${key}`,
-            partsIssueIds: [p.id],
-            jobCardId: p.jobCardId || idByJobNo.get(key) || "",
-          });
-        }
-      });
-
-    (lb?.data?.data || []).forEach((l: any) => {
-      const key = jobNoById.get(String(l.jobCardId)) || `JC-${l.jobCardId}`;
-      const cur = byJob.get(key);
-      if (cur) {
-        // parts issue wali row me labour ki jobCardId pakki kar do
-        if (!cur.jobCardId) cur.jobCardId = String(l.jobCardId);
+      if (!pi.data?.success) {
+        toasterrormsg(pi.data?.message || "Failed to fetch parts issues.");
         return;
       }
-      byJob.set(key, {
-        id: `jc-${key}`,
-        issueNo: "",
-        issueDate: "",
-        jobCardNo: key,
-        jobCardId: String(l.jobCardId),
-        totalItems: 0,
-        totalQty: 0,
-        createdBy: l.createdBy || "",
-        createdType: l.createdType || "",
-        createdAt: l.created,
-        partsIssueIds: [],
-      });
-    });
 
-    setData([...byJob.values()]);
-  } catch {
-    toasterrormsg("Something went wrong while fetching parts issues.");
-  } finally {
-    setLoading(false);
-  }
-};
+      // jobCardId <-> jobCardNo
+      const jobNoById = new Map<string, string>();
+      const idByJobNo = new Map<string, string>();
+      (jc?.data?.data || []).forEach((j: any) => {
+        const id = String(j.jobCardId ?? j.id);
+        const no = String(j.jobCardNo ?? j.jobCardNumber ?? j.jobNo ?? id);
+        jobNoById.set(id, no);
+        idByJobNo.set(no, id);
+      });
+
+      // job card wise ek hi row
+      const byJob = new Map<string, PartsIssue>();
+
+      (pi.data.data || [])
+        .map(mapApiPartsIssueToPartsIssue)
+        .forEach((p: PartsIssue) => {
+          const key = p.jobCardNo;
+          const cur = byJob.get(key);
+          if (cur) {
+            cur.totalItems = cur.totalItems + p.totalItems;
+            cur.totalQty = cur.totalQty + p.totalQty;
+            cur.partsIssueIds!.push(p.id);
+            if (!cur.jobCardId)
+              cur.jobCardId = p.jobCardId || idByJobNo.get(key) || "";
+          } else {
+            byJob.set(key, {
+              ...p,
+              id: `jc-${key}`,
+              partsIssueIds: [p.id],
+              jobCardId: p.jobCardId || idByJobNo.get(key) || "",
+            });
+          }
+        });
+
+      (lb?.data?.data || []).forEach((l: any) => {
+        const key = jobNoById.get(String(l.jobCardId)) || `JC-${l.jobCardId}`;
+        const cur = byJob.get(key);
+        if (cur) {
+          // parts issue wali row me labour ki jobCardId pakki kar do
+          if (!cur.jobCardId) cur.jobCardId = String(l.jobCardId);
+          return;
+        }
+        byJob.set(key, {
+          id: `jc-${key}`,
+          issueNo: "",
+          issueDate: "",
+          jobCardNo: key,
+          jobCardId: String(l.jobCardId),
+          totalItems: 0,
+          totalQty: 0,
+          createdBy: l.createdBy || "",
+          createdType: l.createdType || "",
+          createdAt: l.created,
+          partsIssueIds: [],
+        });
+      });
+
+      setData([...byJob.values()]);
+    } catch {
+      toasterrormsg("Something went wrong while fetching parts issues.");
+    } finally {
+      setLoading(false);
+    }
+  };
   useEffect(() => {
     fetchAll();
   }, []);
@@ -162,10 +165,10 @@ const fetchAll = async () => {
     enableRowSelection: true,
     getRowId: (row) => row.id,
     meta: {
-    openEditDrawer: (row: PartsIssue) => {
-  setViewing(row);
-  setDrawerOpen(true);
-},
+      viewRow: (row: PartsIssue) => {
+        setViewing(row);
+        setDrawerOpen(true);
+      },
       deleteRow: (row) => handleDeleteOne(row.original),
       deleteRows: (rows) => handleDeleteMany(rows),
     },
@@ -238,13 +241,13 @@ const fetchAll = async () => {
               : "No parts issues found. Click Create Parts Issue to add one."
           }
         />
-       <PartsIssueDrawer
-  isOpen={drawerOpen}
-  close={() => setDrawerOpen(false)}
-  partsIssueIds={viewing?.partsIssueIds || []}
-  jobCardId={viewing?.jobCardId || ""}
-  jobCardNo={viewing?.jobCardNo || ""}
-/>
+        <PartsIssueDrawer
+          isOpen={drawerOpen}
+          close={() => setDrawerOpen(false)}
+          partsIssueIds={viewing?.partsIssueIds || []}
+          jobCardId={viewing?.jobCardId || ""}
+          jobCardNo={viewing?.jobCardNo || ""}
+        />
         <LabourIssueDrawer
           isOpen={labourDrawerOpen}
           close={() => setLabourDrawerOpen(false)}
