@@ -904,35 +904,35 @@ const protectedRoutes: RouteObject = {
                 },
               ],
             },
-           {
-  path: "parts-issue",
-  children: [
-    {
-      index: true,
-      lazy: async () => ({
-        Component: (
-          await import("@/app/pages/service-master/parts-issue/index")
-        ).default,
-      }),
-    },
-    {
-      path: "create",
-      lazy: async () => ({
-        Component: (
-          await import("@/app/pages/service-master/parts-issue/partsissues")
-        ).PartsIssueForm,
-      }),
-    },
-    {
-      path: "edit/:id",
-      lazy: async () => ({
-        Component: (
-          await import("@/app/pages/service-master/parts-issue/partsissues")
-        ).PartsIssueForm,
-      }),
-    },
-  ],
-},
+            {
+              path: "parts-issue",
+              children: [
+                {
+                  index: true,
+                  lazy: async () => ({
+                    Component: (
+                      await import("@/app/pages/service-master/parts-issue/index")
+                    ).default,
+                  }),
+                },
+                {
+                  path: "create",
+                  lazy: async () => ({
+                    Component: (
+                      await import("@/app/pages/service-master/parts-issue/partsissues")
+                    ).PartsIssueForm,
+                  }),
+                },
+                {
+                  path: "edit/:id",
+                  lazy: async () => ({
+                    Component: (
+                      await import("@/app/pages/service-master/parts-issue/partsissues")
+                    ).PartsIssueForm,
+                  }),
+                },
+              ],
+            },
           ],
         },
         {
@@ -960,6 +960,30 @@ const protectedRoutes: RouteObject = {
                 Component: (
                   await import("@/app/pages/stock-report/StockReportDetailPage")
                 ).default,
+              }),
+            },
+          ],
+        },
+
+        {
+          path: "website",
+          children: [
+            {
+              index: true,
+              element: <Navigate to="/website/contact-enquiry" replace />,
+            },
+            {
+              path: "contact-enquiry",
+              lazy: async () => ({
+                Component: (await import("@/app/pages/website/contact-enquiry"))
+                  .default,
+              }),
+            },
+            {
+              path: "job-application",
+              lazy: async () => ({
+                Component: (await import("@/app/pages/website/job-application"))
+                  .default,
               }),
             },
           ],

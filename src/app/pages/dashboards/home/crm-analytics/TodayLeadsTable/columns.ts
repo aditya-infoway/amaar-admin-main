@@ -1,18 +1,25 @@
-// Import Dependencies
+// columns.tsx
 import { ColumnDef } from "@tanstack/react-table";
+import { createElement } from "react";
 
-// Local Imports
 import {
   SelectCell,
   SelectHeader,
 } from "@/components/shared/table/SelectCheckbox";
 import { DateTimeCell, LocationCell, NameCell, StatusCell } from "./rows";
-import { RowActions } from "./RowActions";
-import { Appointment } from "./fakeData";
 
-// ----------------------------------------------------------------------
+// 1. Define the interface here instead of importing from fakeData
+export interface Appointment {
+  user_id: string;
+  name: string;
+  avatar?: string;
+  location: string;
+  datetime: string;
+  status: "pending" | "cancelled" | "attend";
+}
 
-export const columns: ColumnDef<Appointment>[] = [
+// 2. Use ColumnDef<Appointment, any> to fix the generic mismatch
+export const columns: ColumnDef<Appointment, any>[] = [
   {
     id: "select",
     header: SelectHeader,
@@ -40,11 +47,18 @@ export const columns: ColumnDef<Appointment>[] = [
     id: "status",
     accessorKey: "status",
     header: "status",
-    cell: StatusCell,
-  },
-  {
-    id: "actions",
-    header: "",
-    cell: RowActions,
+    cell: ({ row }) => {
+      const status = row.original.status as string;
+
+      let colorClass = "text-yellow-500";
+      if (status === "attend") colorClass = "text-green-500";
+      if (status === "cancelled") colorClass = "text-red-500";
+
+      return createElement(
+        "span",
+        { className: `${colorClass} capitalize` },
+        status,
+      );
+    },
   },
 ];

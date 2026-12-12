@@ -33,7 +33,7 @@ export interface Appointment {
   avatar?: string;
   location: string;
   datetime: string;
-  status: "pending" | "cancelled";
+  status: "pending" | "cancelled" | "attend";
 }
 
 export function TodayLeadsTable() {
@@ -47,26 +47,36 @@ export function TodayLeadsTable() {
   const [globalFilter, setGlobalFilter] = useState("");
   const [sorting, setSorting] = useState<SortingState>([]);
 
- useEffect(() => {
+  useEffect(() => {
     const fetchTodayLeads = async () => {
       try {
         // 2. Use the Get utility instead of fetch
         // The endpoint is "followup/today-leads" (no leading slash)
         const response = await Get("followup/today-leads", {}, false);
-        
+
         // Axios wraps the response in a "data" object
-        const result = response.data; 
+        const result = response.data;
 
         if (result.success) {
-          const formattedData: Appointment[] = result.data.map((item: any) => ({
-            user_id: String(item.leadId),
-            name: item.name,
-            avatar: undefined, 
-            location: `${item.city || 'N/A'} - ${item.modelName || 'N/A'}`, 
-            datetime: new Date(item.nextFollowupDate).getTime().toString(),
-            // Update this based on your actual statuses
-            status: item.status === "Attend" ? "pending" : "pending", 
-          }));
+          const formattedData: Appointment[] = result.data.map((item: any) => {
+            // 1. Get the date (e.g., "2026-12-12")
+            const dateStr = item.nextFollowupDate;
+
+            // 2. Get the time (e.g., "09:30"). Default to "00:00" if missing.
+            const timeStr = item.latestFollowUp?.callTime || "00:00";
+
+            // 3. Combine them into a single ISO string (e.g., "2026-12-12T09:30:00")
+            const combinedDateTime = `${dateStr}T${timeStr}:00`;
+
+            return {
+              user_id: String(item.leadId),
+              name: item.name,
+              avatar: undefined,
+              location: `${item.city || "N/A"} - ${item.address || "N/A"}`,
+              datetime: combinedDateTime, // <-- Pass the combined string here
+              status: item.status === "Attend" ? "attend" : "pending",
+            };
+          });
           setAppointments(formattedData);
         }
       } catch (error) {
@@ -78,8 +88,6 @@ export function TodayLeadsTable() {
 
     fetchTodayLeads();
   }, []);
-
-  // ... rest of the table logic
 
   const table = useReactTable({
     data: appointments,
@@ -140,10 +148,10 @@ export function TodayLeadsTable() {
   useDidUpdate(() => table.resetRowSelection(), [appointments.length]);
 
   return (
-    <div className="mt-4 sm:mt-5 lg:mt-6 transition-content">
+    <div className="transition-content mt-4 sm:mt-5 lg:mt-6">
       <div className="table-toolbar flex items-center justify-between">
         <h2 className="dark:text-dark-100 truncate text-base font-medium tracking-wide text-gray-800">
-          Today's Leads 
+          Today's Leads
         </h2>
         <div className="flex">
           <CollapsibleSearch
@@ -174,9 +182,9 @@ export function TodayLeadsTable() {
                             {header.isPlaceholder
                               ? null
                               : flexRender(
-                                header.column.columnDef.header,
-                                header.getContext(),
-                              )}
+                                  header.column.columnDef.header,
+                                  header.getContext(),
+                                )}
                           </span>
                           <TableSortIcon sorted={header.column.getIsSorted()} />
                         </div>
@@ -199,8 +207,8 @@ export function TodayLeadsTable() {
                     className={clsx(
                       "dark:border-b-dark-500 relative border-y border-transparent border-b-gray-200",
                       row.getIsSelected() &&
-                      !isSafari &&
-                      "row-selected after:bg-primary-500/10 ltr:after:border-l-primary-500 rtl:after:border-r-primary-500 after:pointer-events-none after:absolute after:inset-0 after:z-2 after:h-full after:w-full after:border-3 after:border-transparent",
+                        !isSafari &&
+                        "row-selected after:bg-primary-500/10 ltr:after:border-l-primary-500 rtl:after:border-r-primary-500 after:pointer-events-none after:absolute after:inset-0 after:z-2 after:h-full after:w-full after:border-3 after:border-transparent",
                     )}
                   >
                     {row.getVisibleCells().map((cell) => {
@@ -219,7 +227,7 @@ export function TodayLeadsTable() {
             </TBody>
           </Table>
         </div>
-        {table.getCoreRowModel().rows.length && (
+        {table.getCoreRowModel().rows.length > 0 && (
           <div className="p-4 sm:px-5">
             <PaginationSection table={table} />
           </div>

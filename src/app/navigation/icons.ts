@@ -27,6 +27,7 @@ import {
   UserGroupIcon,
   CircleStackIcon,
   HashtagIcon,
+  GlobeAltIcon,
 } from "@heroicons/react/24/outline";
 import { ElementType } from "react";
 
@@ -66,6 +67,8 @@ export const navigationIcons: Record<string, ElementType> = {
 
   followups: TbUsers,
   "followups.list": TbUsers,
+
+  website: GlobeAltIcon,
 
   // User Master
   userMaster: UsersIcon,

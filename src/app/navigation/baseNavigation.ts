@@ -1,6 +1,5 @@
 import { NavigationTree } from "@/@types/navigation";
 
-
 /**
  * Object containing the base navigation items for the application.
  * This object serves as a centralized configuration for main navigation elements.
@@ -13,6 +12,14 @@ export const baseNavigationObj: Record<string, NavigationTree> = {
     title: "Dashboard",
     transKey: "nav.dashboards.dashboards",
     icon: "dashboards",
+  },
+
+  website: {
+    id: "website",
+    type: "collapse",
+    path: "/website",
+    title: "Website",
+    icon: "website",
   },
 
   master: {
@@ -32,14 +39,13 @@ export const baseNavigationObj: Record<string, NavigationTree> = {
     transKey: "nav.itemMaster.itemMaster",
     icon: "itemMaster",
   },
-    leadMaster: {
+  leadMaster: {
     id: "leadMaster",
-    type: "collapse", 
+    type: "collapse",
     path: "/lead-master",
     title: "Lead Master",
     icon: "leadMaster",
   },
-  
 
   enquiryMaster: {
     id: "enquiryMaster",
@@ -72,7 +78,7 @@ export const baseNavigationObj: Record<string, NavigationTree> = {
     title: "Stock Report",
     icon: "stockReport",
   },
-  
+
   userMaster: {
     id: "userMaster",
     type: "collapse",

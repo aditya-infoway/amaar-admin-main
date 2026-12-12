@@ -8,7 +8,7 @@ import { Avatar } from "@/components/ui";
 import { useLocaleContext } from "@/app/contexts/locale/context";
 import { ensureString } from "@/utils/ensureString";
 import { Highlight } from "@/components/shared/Highlight";
-import { Appointment } from "./fakeData";
+import { Appointment } from "./columns";
 
 // ----------------------------------------------------------------------
 
