@@ -933,7 +933,7 @@ const protectedRoutes: RouteObject = {
                 },
               ],
             },
-              {
+            {
               path: "jobcard-close",
               children: [
                 {
@@ -958,6 +958,35 @@ const protectedRoutes: RouteObject = {
                     Component: (
                       await import("@/app/pages/service-master/Jobcard-close/JobCardCloseForm")
                     ).JobCardCloseForm,
+                  }),
+                },
+              ],
+            },
+            {
+              path: "invoice",
+              children: [
+                {
+                  index: true,
+                  lazy: async () => ({
+                    Component: (
+                      await import("@/app/pages/service-master/invoice/index")
+                    ).default,
+                  }),
+                },
+                {
+                  path: "create",
+                  lazy: async () => ({
+                    Component: (
+                      await import("@/app/pages/service-master/invoice/form/index")
+                    ).default,
+                  }),
+                },
+                {
+                  path: "edit/:id",
+                  lazy: async () => ({
+                    Component: (
+                      await import("@/app/pages/service-master/invoice/form/index")
+                    ).default,
                   }),
                 },
               ],

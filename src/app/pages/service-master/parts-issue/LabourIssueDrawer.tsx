@@ -105,7 +105,11 @@ export function LabourIssueDrawer({
     // Job card list
     (async () => {
       try {
-        const jc = await Get("job-card/list", {}, false);
+        const jc = await Get(
+          "job-card/list",
+          { excludeStatus: "Closed" }, // ← yeh add kiya
+          false,
+        );
         if (jc.data?.success) {
           setJobCards(
             (jc.data.data || []).map((j: any) => {
@@ -383,7 +387,7 @@ export function LabourIssueDrawer({
                     <th className="px-3 py-2 text-right">Rate</th>
                     <th className="px-3 py-2 text-right">Tax</th>
                     <th className="px-3 py-2 text-right">Total</th>
-                    <th className="px-3 py-2 text-right " >Action</th>
+                    <th className="px-3 py-2 text-right">Action</th>
                   </tr>
                 </thead>
                 <tbody>

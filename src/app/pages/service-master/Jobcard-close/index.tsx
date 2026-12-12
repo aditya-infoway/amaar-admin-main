@@ -30,7 +30,7 @@ export default function JobCardClosePage() {
   const fetchAll = async () => {
     setLoading(true);
     try {
-      const res = await Get("jobcard-close/list", {}, false);
+    const res = await Get("job-card/close/list", {}, false);
       if (res.data?.success) {
         setData((res.data.data || []).map(mapApiJobCardClose));
       } else {

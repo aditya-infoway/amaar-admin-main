@@ -1,11 +1,11 @@
 import { ColumnDef } from "@tanstack/react-table";
 import { SelectCell, SelectHeader } from "@/components/shared/table/SelectCheckbox";
-import { createRowActions } from "../shared/createRowActions";
+// import { createRowActions } from "../shared/createRowActions";
 import { TextCell } from "../shared/tableCells";
 import { ExportColumn } from "../shared/export";
 import { JobCardClose } from "./data";
 
-const RowActions = createRowActions<JobCardClose>("jobcardclose");
+// const RowActions = createRowActions<JobCardClose>("jobcardclose");
 
 const fmtDate = (value?: string) => {
   if (!value) return "—";
@@ -17,14 +17,14 @@ const fmtDate = (value?: string) => {
 
 export const columns: ColumnDef<JobCardClose>[] = [
   { id: "select", header: SelectHeader, cell: SelectCell, enableSorting: false },
-  { id: "closeNo", accessorKey: "closeNo", header: "Close No.", cell: TextCell },
+//   { id: "closeNo", accessorKey: "closeNo", header: "Close No.", cell: TextCell },
   { id: "closeDate", accessorFn: (r) => fmtDate(r.closeDate), header: "Close Date", cell: TextCell },
   { id: "jobCardNo", accessorKey: "jobCardNo", header: "Job Card No.", cell: TextCell },
   { id: "totalItems", accessorKey: "totalItems", header: "Parts Items", cell: TextCell },
   { id: "totalQty", accessorKey: "totalQty", header: "Parts Qty", cell: TextCell },
   { id: "labourTotal", accessorKey: "labourTotal", header: "Labour Total", cell: TextCell },
   { id: "createdBy", accessorKey: "createdBy", header: "Created By", cell: TextCell },
-  { id: "actions", header: "Actions", cell: RowActions, enableSorting: false },
+//   { id: "actions", header: "Actions", cell: RowActions, enableSorting: false },
 ];
 
 export const exportColumns: ExportColumn<JobCardClose>[] = [

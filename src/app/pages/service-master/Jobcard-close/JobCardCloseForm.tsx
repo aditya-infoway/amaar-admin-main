@@ -62,17 +62,7 @@ export function JobCardCloseForm() {
   const [saving, setSaving] = useState(false);
 
   /* ---------- next Close No ---------- */
-  useEffect(() => {
-    (async () => {
-      try {
-        const financialYearId = localStorage.getItem("financialYearId");
-        const res = await Get("jobcard-close/next-close-no", { financialYearId }, false);
-        setCloseNo(res?.data?.success ? res.data.data?.closeNo || "" : "");
-      } catch {
-        setCloseNo("");
-      }
-    })();
-  }, []);
+
 
   /* ---------- Job Cards ---------- */
   useEffect(() => {
@@ -81,7 +71,7 @@ export function JobCardCloseForm() {
       try {
         setJobCardLoading(true);
         const financialYearId = localStorage.getItem("financialYearId");
-        const params: Record<string, any> = { _t: Date.now() };
+      const params: Record<string, any> = { _t: Date.now(), excludeStatus: "Closed" };
         if (financialYearId) params.financialYearId = Number(financialYearId);
         const res = await Get("job-card/list", params, false);
         if (!mounted) return;
@@ -112,11 +102,7 @@ export function JobCardCloseForm() {
     (async () => {
       try {
         setDetailLoading(true);
-        const res = await Get(
-          "jobcard-close/details",
-          { jobCardId: selectedJobCard.id, _t: Date.now() },
-          false,
-        );
+        const res = await Get("job-card/close-details", { jobCardId: selectedJobCard.id, _t: Date.now() }, false)
         if (!mounted) return;
         if (res?.data?.success) {
           const d = res.data.data || {};
@@ -178,19 +164,13 @@ export function JobCardCloseForm() {
     }
     try {
       setSaving(true);
-      const financialYearId = localStorage.getItem("financialYearId");
-      const res = await Post(
-        "jobcard-close/create",
-        {
-          jobCardId: selectedJobCard.id,
-          closeDate,
-          remarks: remarks || null,
-          financialYearId: financialYearId ? Number(financialYearId) : null,
-          createdBy: Number(localStorage.getItem("companyId") || 0),
-          createdType: "Super Admin",
-        },
-        false,
-      );
+   
+      const res = await Post("job-card/close", {
+  jobCardId: selectedJobCard.id,
+  closeDate,
+  remarks: remarks || null,
+  createdBy: Number(localStorage.getItem("companyId") || 0),
+}, false)
       if (res?.data?.success || res?.data?.status === 200) {
         toastsuccessmsg("Job card closed successfully");
         navigate(LIST_PATH);
@@ -228,7 +208,7 @@ export function JobCardCloseForm() {
         <div className="dark:border-dark-600 dark:bg-dark-800 mx-5 mb-6 rounded-xl border border-gray-200 bg-white p-5 lg:mx-6">
           {/* ROW 1 */}
           <div className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
-            <div>
+            {/* <div>
               <label className={labelCls}>Close No.</label>
               <Input
                 value={closeNo}
@@ -236,7 +216,7 @@ export function JobCardCloseForm() {
                 disabled
                 className="dark:bg-dark-700 bg-gray-50"
               />
-            </div>
+            </div> */}
 
             <DatePicker
               label="Close Date"

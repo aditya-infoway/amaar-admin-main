@@ -117,7 +117,10 @@ export function PartsIssueForm() {
       try {
         setJobCardLoading(true);
         const financialYearId = localStorage.getItem("financialYearId");
-        const params: Record<string, any> = { _t: Date.now() };
+      const params: Record<string, any> = {
+        _t: Date.now(),
+        excludeStatus: "Closed",          // ← yeh add kiya
+      };
         if (financialYearId) params.financialYearId = Number(financialYearId);
 
         const res = await Get("job-card/list", params, false);
