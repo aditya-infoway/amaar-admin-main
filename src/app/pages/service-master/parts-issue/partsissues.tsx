@@ -32,8 +32,9 @@ interface ItemOption {
   itemName: string;
   hsnCode?: string;
   unit?: string;
+  maxQty?: number; // return me max qty
   itemLocation?: string;
-    locationName?: string;
+  locationName?: string;
   itemCategory?: string;
 }
 
@@ -154,31 +155,57 @@ export function PartsIssueForm() {
     (async () => {
       try {
         setItemLoading(true);
-        const res = await Get(
-          "master/itemmaster/list",
-          { _t: Date.now() },
-          false,
-        );
-        if (!mounted) return;
-        if (res?.data?.success) {
-          const list: any[] = Array.isArray(res.data.data) ? res.data.data : [];
+        setItems([]);
+
+        if (actionType === "return") {
+          if (!selectedJobCard) return;
+          const res = await Get(
+            "partsissue/returnable-items",
+            { jobCardId: selectedJobCard.id, _t: Date.now() },
+            false,
+          );
+          if (!mounted) return;
+          const list: any[] = res?.data?.success ? res.data.data || [] : [];
           setItems(
             list.map((r) => ({
               id: Number(r.itemId),
               itemId: Number(r.itemId),
               itemCode: r.itemCode,
               itemName: r.itemName,
-              hsnCode: r.hsnCode ?? r.hsn ?? "",
-              unit: r.unit ?? r.unitName ?? r.uom ?? "",
-               itemLocation: r.itemLocation ?? "",
+              hsnCode: r.hsnCode ?? "",
+              unit: r.unit ?? "",
+              itemLocation: r.itemLocation ?? "",
               locationName: r.locationName ?? "",
-              itemCategory:
-                r.itemCategory ?? r.categoryName ?? r.category ?? "",
+              itemCategory: r.itemCategory ?? "",
+              maxQty: Number(r.maxQty) || 0,
             })),
           );
-        } else {
-          setItems([]);
+          return;
         }
+
+        const res = await Get(
+          "master/itemmaster/list",
+          { _t: Date.now() },
+          false,
+        );
+        if (!mounted) return;
+        const list: any[] =
+          res?.data?.success && Array.isArray(res.data.data)
+            ? res.data.data
+            : [];
+        setItems(
+          list.map((r) => ({
+            id: Number(r.itemId),
+            itemId: Number(r.itemId),
+            itemCode: r.itemCode,
+            itemName: r.itemName,
+            hsnCode: r.hsnCode ?? r.hsn ?? "",
+            unit: r.unit ?? r.unitName ?? r.uom ?? "",
+            itemLocation: r.itemLocation ?? "",
+            locationName: r.locationName ?? "",
+            itemCategory: r.itemCategory ?? r.categoryName ?? r.category ?? "",
+          })),
+        );
       } catch (e: any) {
         if (mounted) {
           setItems([]);
@@ -191,7 +218,7 @@ export function PartsIssueForm() {
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [actionType, selectedJobCard]);
 
   /* ---------- Store Managers (roleId 16) ---------- */
   useEffect(() => {
@@ -264,7 +291,18 @@ export function PartsIssueForm() {
       return;
     }
     const newQty = Number(qty);
-
+    if (actionType === "return") {
+      const max = selectedItem.maxQty ?? 0;
+      const alreadyStaged = stagedItems
+        .filter(
+          (r) => r.itemId === selectedItem.itemId && r.rowId !== editingRowId,
+        )
+        .reduce((s, r) => s + r.qty, 0);
+      if (newQty + alreadyStaged > max) {
+        toasterrormsg(`Return qty cannot exceed issued qty (${max})`);
+        return;
+      }
+    }
     /* edit mode */
     if (editingRowId !== null) {
       setStagedItems((prev) => {
@@ -360,16 +398,28 @@ export function PartsIssueForm() {
       setSaving(false);
     }
   };
-
+  const returnQtyError = useMemo(() => {
+    if (actionType !== "return" || !selectedItem || qty === "") return "";
+    const max = selectedItem.maxQty ?? 0;
+    const alreadyStaged = stagedItems
+      .filter(
+        (r) => r.itemId === selectedItem.itemId && r.rowId !== editingRowId,
+      )
+      .reduce((s, r) => s + r.qty, 0);
+    const left = max - alreadyStaged;
+    if (Number(qty) > left) return `Return qty cannot exceed ${left}`;
+    return "";
+  }, [actionType, selectedItem, qty, stagedItems, editingRowId]);
   const canStage = useMemo(
     () =>
       Boolean(
         selectedItem &&
         qty !== "" &&
         Number(qty) > 0 &&
-        Number.isInteger(Number(qty)),
+        Number.isInteger(Number(qty)) &&
+        !returnQtyError,
       ),
-    [selectedItem, qty],
+    [selectedItem, qty, returnQtyError],
   );
 
   const qtyLabel = actionType === "return" ? "Return Qty" : "Issue Qty";
@@ -462,11 +512,20 @@ export function PartsIssueForm() {
                 data={items}
                 displayField="itemName"
                 value={selectedItem}
-                onChange={handleItemChange}
-                placeholder={itemLoading ? "Loading Items..." : "Search Item"}
                 label="Select Item"
-                searchFields={["itemName", "itemCode"]}
-                disabled={itemLoading}
+                onChange={handleItemChange}
+                placeholder={
+                  actionType === "return" && !selectedJobCard
+                    ? "Select Job Card first"
+                    : itemLoading
+                      ? "Loading Items..."
+                      : actionType === "return" && items.length === 0
+                        ? "No issued items"
+                        : "Search Item"
+                }
+                disabled={
+                  itemLoading || (actionType === "return" && !selectedJobCard)
+                }
               />
             </div>
             <div className="md:col-span-1">
@@ -493,7 +552,7 @@ export function PartsIssueForm() {
             </div>
             <div className="min-w-[120px] flex-1">
               <label className={smallLabelCls}>Item Location</label>
-           <Input value={selectedItem?.locationName || ""} disabled />
+              <Input value={selectedItem?.locationName || ""} disabled />
             </div>
             <div className="min-w-[120px] flex-1">
               <label className={smallLabelCls}>Item Category</label>
@@ -521,8 +580,19 @@ export function PartsIssueForm() {
                 }}
                 disabled={!selectedItem}
                 placeholder="Enter Qty"
-                className="border-primary-500"
+                className={
+                  returnQtyError ? "border-error-500" : "border-primary-500"
+                }
               />
+              {actionType === "return" && selectedItem && (
+                <p
+                  className={`mt-1 text-xs ${
+                    returnQtyError ? "text-red-600" : "text-gray-500"
+                  }`}
+                >
+                  {returnQtyError || `Max: ${selectedItem.maxQty ?? 0}`}
+                </p>
+              )}
             </div>
 
             <div className="flex gap-2 pt-4">
@@ -599,7 +669,7 @@ export function PartsIssueForm() {
                         </td>
                         <td className="px-4 py-3 text-sm">{row.unit || "—"}</td>
                         <td className="px-4 py-3 text-sm">
-                       {row.locationName || "—"}
+                          {row.locationName || "—"}
                         </td>
                         <td className="text-primary-600 px-4 py-3 text-sm font-bold">
                           {row.qty}

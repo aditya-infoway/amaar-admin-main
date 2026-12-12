@@ -3,7 +3,8 @@
 export interface Inspection {
   id: string;
   inspectionNo: string;
-  inspectionDateTime: string;
+  inspectionDate: string;
+  inspectionTime: string;
   customerName: string;
   vehicleNumber: string;
   vehicleModel: string;
@@ -17,7 +18,8 @@ export interface Inspection {
 export const mapApiInspectionToInspection = (item: any): Inspection => ({
   id: String(item.inspectionId ?? item.id ?? ""),
   inspectionNo: item.inspectionNo ?? "",
-  inspectionDateTime: item.inspectionDateTime ?? "",
+  inspectionDate: item.inspectionDate ?? "",
+  inspectionTime: item.inspectionTime ?? "",
   customerName: item.customerName ?? "",
   vehicleNumber: item.vehicleNumber ?? "",
   vehicleModel: item.vehicleModel ?? "",

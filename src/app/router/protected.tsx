@@ -933,6 +933,35 @@ const protectedRoutes: RouteObject = {
                 },
               ],
             },
+              {
+              path: "jobcard-close",
+              children: [
+                {
+                  index: true,
+                  lazy: async () => ({
+                    Component: (
+                      await import("@/app/pages/service-master/Jobcard-close/index")
+                    ).default,
+                  }),
+                },
+                {
+                  path: "create",
+                  lazy: async () => ({
+                    Component: (
+                      await import("@/app/pages/service-master/Jobcard-close/JobCardCloseForm")
+                    ).JobCardCloseForm,
+                  }),
+                },
+                {
+                  path: "edit/:id",
+                  lazy: async () => ({
+                    Component: (
+                      await import("@/app/pages/service-master/Jobcard-close/JobCardCloseForm")
+                    ).JobCardCloseForm,
+                  }),
+                },
+              ],
+            },
           ],
         },
         {

@@ -11,12 +11,11 @@ import { Inspection } from "./data";;
 
 const RowActions = createRowActions<Inspection>("inspection");
 
-const fmtDateTime = (value?: string) => {
-  if (!value) return "—";
-  const d = new Date(value);
-  if (isNaN(d.getTime())) return value;
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${p(d.getDate())}-${p(d.getMonth() + 1)}-${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;
+const fmtDateTime = (date?: string, time?: string) => {
+  if (!date) return "—";
+  const [y, m, d] = String(date).slice(0, 10).split("-");
+  const t = time ? ` ${String(time).slice(0, 5)}` : "";
+  return `${d}-${m}-${y}${t}`;
 };
 
 export const createColumns = (): ColumnDef<Inspection>[] => [
@@ -33,12 +32,12 @@ export const createColumns = (): ColumnDef<Inspection>[] => [
     header: "Inspection No.",
     cell: TextCell,
   },
-  {
-    id: "inspectionDateTime",
-    accessorFn: (row) => fmtDateTime(row.inspectionDateTime),
-    header: "Date & Time",
-    cell: TextCell,
-  },
+ {
+  id: "inspectionDateTime",
+  accessorFn: (row) => fmtDateTime(row.inspectionDate, row.inspectionTime),
+  header: "Date & Time",
+  cell: TextCell,
+},
   {
     id: "customerName",
     accessorKey: "customerName",
@@ -85,11 +84,12 @@ export const createColumns = (): ColumnDef<Inspection>[] => [
 
 export const exportColumns: ExportColumn<Inspection>[] = [
   { key: "inspectionNo", header: "Inspection No." },
-  {
-    key: "inspectionDateTime",
-    header: "Date & Time",
-    format: (v: unknown) => fmtDateTime(v as string),
-  },
+ // exportColumns me
+{
+  key: "inspectionDate",
+  header: "Date & Time",
+  format: (_v: unknown, row?: any) => fmtDateTime(row?.inspectionDate, row?.inspectionTime),
+},
   { key: "customerName", header: "Customer Name" },
   { key: "vehicleNumber", header: "Vehicle Number" },
   { key: "vehicleModel", header: "Vehicle Model" },
