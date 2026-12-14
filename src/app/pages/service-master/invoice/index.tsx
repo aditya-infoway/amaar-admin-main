@@ -13,7 +13,7 @@ import { useNavigate } from "react-router";
 import { Page } from "@/components/shared/Page";
 import { Input } from "@/components/ui";
 import { Listbox } from "@/components/shared/form/StyledListbox";
-import { Get, Delete, toastsuccessmsg, toasterrormsg } from "@/ApiHelper";
+import { Get, GetBlob, toasterrormsg } from "@/ApiHelper";
 import { fuzzyFilter } from "@/utils/react-table/fuzzyFilter";
 import { exportToExcel, exportToPdf } from "../shared/export";
 import { MasterTable } from "../shared/MasterTable";
@@ -34,6 +34,9 @@ export default function InvoicePage() {
   const [filterParty, setFilterParty] = useState("");
   const [filterTerms, setFilterTerms] = useState("");
   const [filterStatus, setFilterStatus] = useState("");
+const API_URL = import.meta.env.VITE_API_URL; // apna base URL
+const TOKEN_KEY = "token";                    // apna token key (localStorage)
+
 
   const fetchAll = async () => {
     try {
@@ -87,50 +90,50 @@ export default function InvoicePage() {
     [data, filterParty, filterTerms, filterStatus],
   );
 
-  const deleteIds = async (ids: string[]) => {
-    await Promise.all(
-      ids.map((id) => Delete("invoice/delete", { invoiceId: Number(id) }, false)),
-    );
-  };
+const handlePrintRow = async (row: Invoice) => {
+  try {
+    const res = await GetBlob(`invoice/print/${row.id}`);
+    const blob: Blob = res.data;
 
-  const table = useReactTable({
-    data: filteredData,
-    columns,
-    state: { globalFilter, sorting, rowSelection },
-    enableRowSelection: true,
-    getRowId: (row) => row.id,
-    meta: {
-      openEditDrawer: (row: Invoice) => navigate(`${BASE_PATH}/edit/${row.id}`),
-      deleteRow: async (row: any) => {
-        try {
-          await deleteIds([row.original.id]);
-          toastsuccessmsg("Invoice deleted successfully.");
-          fetchAll();
-        } catch {
-          toasterrormsg("Something went wrong while deleting the invoice.");
-        }
-      },
-      deleteRows: async (rows: any[]) => {
-        try {
-          await deleteIds(rows.map((r) => r.original.id));
-          setRowSelection({});
-          toastsuccessmsg("Selected invoices deleted successfully.");
-          fetchAll();
-        } catch {
-          toasterrormsg("Something went wrong while deleting invoices.");
-        }
-      },
-    },
-    filterFns: { fuzzy: fuzzyFilter },
-    globalFilterFn: fuzzyFilter,
-    onGlobalFilterChange: setGlobalFilter,
-    onSortingChange: setSorting,
-    onRowSelectionChange: setRowSelection,
-    getCoreRowModel: getCoreRowModel(),
-    getFilteredRowModel: getFilteredRowModel(),
-    getSortedRowModel: getSortedRowModel(),
-    getPaginationRowModel: getPaginationRowModel(),
-  });
+    // backend error JSON bheje to PDF ki jagah wahi message dikhao
+    if (!blob.type.includes("application/pdf")) {
+      const text = await blob.text();
+      let msg = "Failed to generate invoice.";
+      try {
+        msg = JSON.parse(text).message || msg;
+      } catch {}
+      toasterrormsg(msg);
+      return;
+    }
+
+    const blobUrl = window.URL.createObjectURL(blob);
+    window.open(blobUrl, "_blank");
+    setTimeout(() => window.URL.revokeObjectURL(blobUrl), 60_000);
+  } catch (err: any) {
+    toasterrormsg(err?.message || "Failed to print invoice.");
+  }
+};
+
+ const table = useReactTable({
+  data: filteredData,
+  columns,
+  state: { globalFilter, sorting, rowSelection },
+  enableRowSelection: true,
+  getRowId: (row) => row.id,
+ meta: {
+  viewRow: (row: Invoice) => navigate(`${BASE_PATH}/view/${row.id}`),
+  printRow: handlePrintRow,
+},
+  filterFns: { fuzzy: fuzzyFilter },
+  globalFilterFn: fuzzyFilter,
+  onGlobalFilterChange: setGlobalFilter,
+  onSortingChange: setSorting,
+  onRowSelectionChange: setRowSelection,
+  getCoreRowModel: getCoreRowModel(),
+  getFilteredRowModel: getFilteredRowModel(),
+  getSortedRowModel: getSortedRowModel(),
+  getPaginationRowModel: getPaginationRowModel(),
+});
 
   const allOpt = { id: "", label: "All" };
 

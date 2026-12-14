@@ -5,7 +5,7 @@ import * as yup from "yup";
 import { PencilSquareIcon } from "@heroicons/react/24/outline";
 
 import { Button, Input } from "@/components/ui";
-import { Listbox } from "@/components/shared/form/StyledListbox";
+import { Combobox } from "@/components/shared/form/StyledCombobox";
 import { Get, Post, toastsuccessmsg, toasterrormsg } from "@/ApiHelper";
 
 interface PrefixItem {
@@ -20,7 +20,7 @@ interface PrefixFormValues {
 }
 
 // 👇 Naye prefix types yahan add karte jao, backend me kuch change nahi karna
-// StyledListbox ko "id" field chahiye value match karne ke liye, "label" displayField ke liye
+// Combobox ko "id" (value match ke liye) aur "label" (displayField) chahiye
 const prefixForOptions = [
   { id: "PURCHASE", label: "PURCHASE" },
   { id: "PURCHASE ORDER", label: "PURCHASE ORDER" },
@@ -43,11 +43,15 @@ const prefixForOptions = [
   { id: "STORE ISSUE", label: "STORE ISSUE" },
   { id: "STORE RETURN", label: "STORE RETURN" },
   { id: "MODELPRICE", label: "MODEL PRICING" },
-   { id: "RFQ", label: "REQUEST FOR QUOTE" },
-     { id: "VEHICLE ENTRY", label: "VEHICLE ENTRY" },
-        { id: "LABOUR", label: "LABOUR" },
-        { id: "INSPECTION", label: "INSPECTION" },
-        { id: "JOBCARD", label: "JOBCARD" },
+  { id: "RFQ", label: "REQUEST FOR QUOTE" },
+  { id: "VEHICLE ENTRY", label: "VEHICLE ENTRY" },
+  { id: "LABOUR", label: "LABOUR" },
+  { id: "INSPECTION", label: "INSPECTION" },
+  { id: "JOBCARD", label: "JOBCARD" },
+  { id: "INVOICE", label: "INVOICE" },
+  { id: "PARTS ISSUE", label: "PARTS ISSUE" },
+  { id: "PARTS RETURN", label: "PARTS RETURN" },
+  { id: "VISITOR ENTRY", label: "VISITOR ENTRY" },
 ];
 
 const schema = yup.object({
@@ -158,17 +162,18 @@ export default function Prefix() {
             name="prefixFor"
             control={control}
             render={({ field }) => (
-              <Listbox
+              <Combobox
                 label="Prefix For"
                 error={errors.prefixFor?.message}
                 data={prefixForOptions}
+                displayField="label"
+                searchFields={["label", "id"]}
                 value={
                   prefixForOptions.find((item) => item.id === field.value) ||
                   null
                 }
                 onChange={(item: any) => field.onChange(item?.id || "")}
                 placeholder="Select Prefix For"
-                displayField="label"
               />
             )}
           />

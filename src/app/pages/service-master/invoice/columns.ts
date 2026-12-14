@@ -5,7 +5,12 @@ import { TextCell } from "../shared/tableCells";
 import { ExportColumn } from "../shared/export";
 import { Invoice } from "./data";
 
-const RowActions = createRowActions<Invoice>("invoice");
+const RowActions = createRowActions<Invoice>("invoice", {
+  withView: true,
+  withPrint: true,
+  edit: false,
+  delete: false,
+});
 
 const fmtDate = (value?: string) => {
   if (!value) return "—";

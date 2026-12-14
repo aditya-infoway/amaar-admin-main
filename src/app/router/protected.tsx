@@ -982,10 +982,10 @@ const protectedRoutes: RouteObject = {
                   }),
                 },
                 {
-                  path: "edit/:id",
+                  path: "view/:id",
                   lazy: async () => ({
                     Component: (
-                      await import("@/app/pages/service-master/invoice/form/index")
+                      await import("@/app/pages/service-master/invoice/view/index")
                     ).default,
                   }),
                 },

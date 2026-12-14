@@ -98,7 +98,7 @@ useEffect(() => {
     try {
       setLoading(true);
       const financialYearId = localStorage.getItem("financialYearId");
-      const res = await Get(  "job-card/close/list", { financialYearId }, false);
+   const res = await Get("job-card/close/list", { financialYearId, excludeInvoiced: 1 }, false);
       if (res.data?.success) {
         const seen = new Set<number>();
         const list = (res.data.data || [])

@@ -552,11 +552,15 @@ export default function ItemMasterFormPage() {
   const handleSaveLocation = async (loc: Location) => {
     try {
       // Spread mat karo, sirf zaroori fields bhejo
-      const payload = {
-        locationCode: loc.locationCode,
-        locationName: loc.locationName,
-        status: loc.status,
-      };
+       const companyId = localStorage.getItem("companyId") || "";
+
+    const payload = {
+      locationCode: loc.locationCode,
+      locationName: loc.locationName,
+      status: loc.status,
+      createdBy: Number(companyId),
+      createdType: "Super Admin",
+    };
 
       const res = await Post("master/location/create", payload, false);
 
