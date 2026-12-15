@@ -16,12 +16,13 @@ interface MasterToolbarProps<T> {
   createLabel?: string;
   searchPlaceholder: string;
   table: Table<T>;
- onCreate?: () => void;                 
+  onCreate?: () => void;
   showFilters?: boolean;
   onToggleFilters?: () => void;
   onExportExcel: () => void;
   onExportPdf: () => void;
   filterPanel?: ReactNode;
+  importButton?: ReactNode;
 }
 
 export function MasterToolbar<T>({
@@ -35,6 +36,7 @@ export function MasterToolbar<T>({
   onExportExcel,
   onExportPdf,
   filterPanel,
+  importButton,
 }: MasterToolbarProps<T>) {
   return (
     <div className="table-toolbar px-(--margin-x) pt-4">
@@ -53,6 +55,7 @@ export function MasterToolbar<T>({
             />
             <span>Filter</span>
           </Button>
+          {importButton}
           <Button
             variant="outlined"
             className="h-9 gap-2 rounded-md px-3 text-sm"
