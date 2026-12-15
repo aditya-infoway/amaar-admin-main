@@ -153,36 +153,52 @@ export function JobCardCloseForm() {
     [parts, labour],
   );
 
-  const handleSave = async () => {
-    if (!selectedJobCard) {
-      toasterrormsg("Please select a Job Card");
-      return;
+const handleSave = async () => {
+  if (!selectedJobCard) {
+    toasterrormsg("Please select a Job Card");
+    return;
+  }
+  if (!closeDate) {
+    toasterrormsg("Please select Close Date");
+    return;
+  }
+
+  const financialYearId = Number(localStorage.getItem("financialYearId") || 0);
+  const companyId = Number(localStorage.getItem("companyId") || 0);
+
+  if (!financialYearId) {
+    toasterrormsg("Financial Year not found. Please select Financial Year.");
+    return;
+  }
+
+  try {
+    setSaving(true);
+
+    const res = await Post(
+      "jobcard-close/create",
+      {
+        jobCardId: selectedJobCard.id,
+        closeDate,
+        remarks: remarks || null,
+        financialYearId,
+        companyId,
+        createdBy: companyId,
+      },
+      false,
+    );
+
+    if (res?.data?.success || res?.data?.status === 200) {
+      toastsuccessmsg("Job card closed successfully");
+      navigate(LIST_PATH);
+    } else {
+      toasterrormsg(res?.data?.message || "Failed to close job card");
     }
-    if (!closeDate) {
-      toasterrormsg("Please select Close Date");
-      return;
-    }
-    try {
-      setSaving(true);
-   
-      const res = await Post("job-card/close", {
-  jobCardId: selectedJobCard.id,
-  closeDate,
-  remarks: remarks || null,
-  createdBy: Number(localStorage.getItem("companyId") || 0),
-}, false)
-      if (res?.data?.success || res?.data?.status === 200) {
-        toastsuccessmsg("Job card closed successfully");
-        navigate(LIST_PATH);
-      } else {
-        toasterrormsg(res?.data?.message || "Failed to close job card");
-      }
-    } catch (e: any) {
-      toasterrormsg(e?.response?.data?.message || e?.message || "Something went wrong");
-    } finally {
-      setSaving(false);
-    }
-  };
+  } catch (e: any) {
+    toasterrormsg(e?.response?.data?.message || e?.message || "Something went wrong");
+  } finally {
+    setSaving(false);
+  }
+};
 
   const summaryCard = (label: string, value: string | number) => (
     <div className="dark:border-dark-600 rounded-lg border border-gray-200 p-3">

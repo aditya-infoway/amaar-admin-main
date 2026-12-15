@@ -59,6 +59,7 @@ const MAX_ROWS = 1000;
 // null = sab countries (file badi + generate hone me time lagega)
 // ["IN"] = sirf India ki cities (fast). Baaki countries me City dropdown me state ka naam hi aayega.
 const CITY_COUNTRY_CODES: string[] | null = null;
+const getCityCountryCodes = (): string[] | null => CITY_COUNTRY_CODES;
 
 const byName = (a: { name: string }, b: { name: string }) =>
   a.name.localeCompare(b.name);
@@ -85,8 +86,9 @@ const writeGeoLists = (lists: ExcelJS.Worksheet) => {
 
   // city list: "countryCode|stateCode" -> unique city names
   const cityMap = new Map<string, Set<string>>();
-  const cityRows = CITY_COUNTRY_CODES
-    ? CITY_COUNTRY_CODES.flatMap((cc) => City.getCitiesOfCountry(cc) || [])
+  const cityCountryCodes = getCityCountryCodes();
+  const cityRows = cityCountryCodes
+    ? cityCountryCodes.flatMap((cc) => City.getCitiesOfCountry(cc) || [])
     : City.getAllCities();
   cityRows.forEach((c) => {
     const k = `${c.countryCode}|${c.stateCode}`;
