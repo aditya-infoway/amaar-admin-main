@@ -32,7 +32,8 @@ interface RowActionExtraItem {
 
 interface RowActionsOptions<T> {
   withView?: boolean;
-  withPrint?: boolean; // NEW: meta.printRow call karta hai
+  withPrint?: boolean; 
+    withPrint2?: boolean;// NEW: meta.printRow call karta hai
   edit?: boolean; // NEW: default true
   delete?: boolean; // NEW: default true
   extraItems?: (row: T) => RowActionExtraItem[];
@@ -50,6 +51,7 @@ export function createRowActions<T extends { id: string }>(
 ) {
   const withView = options?.withView ?? false;
   const withPrint = options?.withPrint ?? false;
+   const withPrint2 = options?.withPrint2 ?? false;
   const showEdit = options?.edit ?? true;
   const showDelete = options?.delete ?? true;
 
@@ -124,7 +126,20 @@ export function createRowActions<T extends { id: string }>(
                 )}
               </MenuItem>
             )}
-
+{withPrint2 && (
+  <MenuItem>
+    {({ focus }) => (
+      <button
+        type="button"
+        onClick={() => table.options.meta?.printRow2?.(row.original)}
+        className={itemClass(focus)}
+      >
+        <PrinterIcon className="size-4.5 stroke-1" />
+        <span>Print 2</span>
+      </button>
+    )}
+  </MenuItem>
+)}
             {extraItems.map((item) => {
               const Icon = item.icon ?? ArrowDownTrayIcon;
               return (

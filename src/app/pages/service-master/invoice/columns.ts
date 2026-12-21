@@ -8,6 +8,7 @@ import { Invoice } from "./data";
 const RowActions = createRowActions<Invoice>("invoice", {
   withView: true,
   withPrint: true,
+    withPrint2: true,
   edit: false,
   delete: false,
 });

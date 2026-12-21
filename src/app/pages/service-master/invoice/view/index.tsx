@@ -7,7 +7,8 @@ import { Get, toasterrormsg } from "@/ApiHelper";
 
 const LIST_PATH = "/service-master/invoice";
 
-const labelCls = "mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300";
+const labelCls =
+  "mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300";
 const roCls = "bg-gray-50 dark:bg-gray-700";
 const amtCls = "bg-gray-50 text-right dark:bg-gray-700";
 
@@ -78,7 +79,9 @@ export default function InvoiceViewPage() {
 
         <div className="mx-5 rounded-xl border border-gray-200 bg-white p-5 lg:mx-6 dark:border-gray-700 dark:bg-gray-800">
           {loading || !inv ? (
-            <div className="py-10 text-center text-sm text-gray-500">Loading...</div>
+            <div className="py-10 text-center text-sm text-gray-500">
+              Loading...
+            </div>
           ) : (
             <>
               {/* ROW 1 */}
@@ -108,12 +111,18 @@ export default function InvoiceViewPage() {
 
                 {inv.terms === "Bank" && (
                   <>
-                    <Field label="Bank Account" value={inv.receiveAccountName} />
+                    <Field
+                      label="Bank Account"
+                      value={inv.receiveAccountName}
+                    />
                     <Field label="Payment Mode" value={inv.paymentMode} />
                     {inv.paymentMode === "CHEQUE" && (
                       <>
                         <Field label="Cheque No" value={inv.chequeNo} />
-                        <Field label="Cheque Date" value={fmtDate(inv.chequeDate)} />
+                        <Field
+                          label="Cheque Date"
+                          value={fmtDate(inv.chequeDate)}
+                        />
                         <Field
                           label="Cheque Clear Date"
                           value={fmtDate(inv.chequeClearDate)}
@@ -122,7 +131,10 @@ export default function InvoiceViewPage() {
                     )}
                     {inv.bankNarration ? (
                       <div className="lg:col-span-2">
-                        <Field label="Bank Narration" value={inv.bankNarration} />
+                        <Field
+                          label="Bank Narration"
+                          value={inv.bankNarration}
+                        />
                       </div>
                     ) : null}
                   </>
@@ -136,7 +148,62 @@ export default function InvoiceViewPage() {
                   <Field label="Narration" value={inv.narration} />
                 </div>
               </div>
-
+              {inv.parts?.length > 0 && (
+                <div className="mt-6 overflow-x-auto">
+                  <h3 className="mb-3 text-sm font-bold tracking-wider text-gray-500 uppercase">
+                    Parts
+                  </h3>
+                  <table className="w-full min-w-[720px] border-collapse text-sm">
+                    <thead>
+                      <tr className="bg-gray-100 text-left dark:bg-gray-700">
+                        {[
+                          "Item Code",
+                          "Item Name",
+                          "HSN",
+                          "Unit",
+                          "Qty",
+                          "Rate",
+                          "Amount",
+                        ].map((h) => (
+                          <th
+                            key={h}
+                            className="border border-gray-200 px-3 py-2 dark:border-gray-600"
+                          >
+                            {h}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {inv.parts.map((p: any) => (
+                        <tr key={p.invoiceItemId}>
+                          <td className="border border-gray-200 px-3 py-2 dark:border-gray-600">
+                            {p.itemCode}
+                          </td>
+                          <td className="border border-gray-200 px-3 py-2 dark:border-gray-600">
+                            {p.itemName}
+                          </td>
+                          <td className="border border-gray-200 px-3 py-2 dark:border-gray-600">
+                            {p.hsnCode}
+                          </td>
+                          <td className="border border-gray-200 px-3 py-2 dark:border-gray-600">
+                            {p.unit}
+                          </td>
+                          <td className="border border-gray-200 px-3 py-2 text-right dark:border-gray-600">
+                            {Number(p.qty)}
+                          </td>
+                          <td className="border border-gray-200 px-3 py-2 text-right dark:border-gray-600">
+                            {fmt(p.rate)}
+                          </td>
+                          <td className="border border-gray-200 px-3 py-2 text-right dark:border-gray-600">
+                            {fmt(p.amount)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
               {/* AMOUNTS */}
               <div className="mt-8 border-t border-dashed border-gray-300 pt-6 dark:border-gray-600">
                 <h3 className="mb-4 text-sm font-bold tracking-wider text-gray-500 uppercase">
@@ -145,16 +212,37 @@ export default function InvoiceViewPage() {
 
                 <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-6">
                   <div>
-                    <label className="mb-1 block text-xs text-gray-500">Labour Amount</label>
-                    <Input value={fmt(inv.labourAmount)} readOnly disabled className={amtCls} />
+                    <label className="mb-1 block text-xs text-gray-500">
+                      Labour Amount
+                    </label>
+                    <Input
+                      value={fmt(inv.labourAmount)}
+                      readOnly
+                      disabled
+                      className={amtCls}
+                    />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs text-gray-500">Parts Amount</label>
-                    <Input value={fmt(inv.partsAmount)} readOnly disabled className={amtCls} />
+                    <label className="mb-1 block text-xs text-gray-500">
+                      Parts Amount
+                    </label>
+                    <Input
+                      value={fmt(inv.partsAmount)}
+                      readOnly
+                      disabled
+                      className={amtCls}
+                    />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs text-gray-500">Taxable Value</label>
-                    <Input value={fmt(inv.taxableValue)} readOnly disabled className={amtCls} />
+                    <label className="mb-1 block text-xs text-gray-500">
+                      Taxable Value
+                    </label>
+                    <Input
+                      value={fmt(inv.taxableValue)}
+                      readOnly
+                      disabled
+                      className={amtCls}
+                    />
                   </div>
 
                   {isIgst ? (
@@ -162,7 +250,12 @@ export default function InvoiceViewPage() {
                       <label className="mb-1 block text-xs text-gray-500">
                         IGST ({gstPct}%)
                       </label>
-                      <Input value={fmt(inv.igstAmount)} readOnly disabled className={amtCls} />
+                      <Input
+                        value={fmt(inv.igstAmount)}
+                        readOnly
+                        disabled
+                        className={amtCls}
+                      />
                     </div>
                   ) : (
                     <>
@@ -170,13 +263,23 @@ export default function InvoiceViewPage() {
                         <label className="mb-1 block text-xs text-gray-500">
                           CGST ({gstPct / 2}%)
                         </label>
-                        <Input value={fmt(inv.cgstAmount)} readOnly disabled className={amtCls} />
+                        <Input
+                          value={fmt(inv.cgstAmount)}
+                          readOnly
+                          disabled
+                          className={amtCls}
+                        />
                       </div>
                       <div>
                         <label className="mb-1 block text-xs text-gray-500">
                           SGST ({gstPct / 2}%)
                         </label>
-                        <Input value={fmt(inv.sgstAmount)} readOnly disabled className={amtCls} />
+                        <Input
+                          value={fmt(inv.sgstAmount)}
+                          readOnly
+                          disabled
+                          className={amtCls}
+                        />
                       </div>
                     </>
                   )}

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { BuildingLibraryIcon } from "@heroicons/react/24/outline";
+
 
 import { Page } from "@/components/shared/Page";
 import { Button, Input } from "@/components/ui";
@@ -9,7 +9,12 @@ import { Listbox } from "@/components/shared/form/StyledListbox";
 import { DatePicker } from "@/components/shared/form/Datepicker";
 import { Get, Post, toasterrormsg, toastsuccessmsg } from "@/ApiHelper";
 import { BankDetailsDrawer, BankDetails } from "../BankDetailsDrawer";
-
+import {
+  BuildingLibraryIcon,
+  CheckIcon,
+  PencilSquareIcon,
+  TrashIcon,
+} from "@heroicons/react/24/outline";
 const LIST_PATH = "/service-master/invoice";
 
 const TERMS_OPTIONS = [
@@ -25,7 +30,8 @@ const formatDateForApi = (date: Date) => {
 
 const getToday = () => formatDateForApi(new Date());
 
-const labelCls = "mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300";
+const labelCls =
+  "mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300";
 
 export default function InvoiceCreatePage() {
   const navigate = useNavigate();
@@ -43,7 +49,10 @@ export default function InvoiceCreatePage() {
   const [invoiceNo, setInvoiceNo] = useState("");
   const [narration, setNarration] = useState("");
   const [dueDate, setDueDate] = useState("");
-
+const [itemOptions, setItemOptions] = useState<any[]>([]);
+const [newItem, setNewItem] = useState<any>(null);
+const [newQty, setNewQty] = useState("1");
+const [newRate, setNewRate] = useState("");
   // cash / bank
   const [cashAccountOptions, setCashAccountOptions] = useState<any[]>([]);
   const [bankAccountOptions, setBankAccountOptions] = useState<any[]>([]);
@@ -57,72 +66,93 @@ export default function InvoiceCreatePage() {
     clearDate: "",
     narration: "",
   });
-const GST_PCT = 18; // job card close me jo GST rate lagta hai wahi rakho
+
   // amounts (job card close se aayenge)
   const [labourAmount, setLabourAmount] = useState(0);
-  const [partsAmount, setPartsAmount] = useState(0);
-const [companyState, setCompanyState] = useState("");
-const companyStateClean = companyState?.trim().toLowerCase() || "";
-const partyStateClean = selectedParty?.stateName?.trim().toLowerCase() || "";
+  const [labourTax, setLabourTax] = useState(0);
+const [partsRows, setPartsRows] = useState<any[]>([]);
+const availableItems = itemOptions.filter(
+  (o) => !partsRows.some((r) => r.itemId === o.id),
+);
+const [labourRows, setLabourRows] = useState<any[]>([]);
+const partsAmount = partsRows.reduce(
+  (s, r) => s + (Number(r.qty) || 0) * (Number(r.rate) || 0),
+  0,
+);
+  const [companyState, setCompanyState] = useState("");
+  const companyStateClean = companyState?.trim().toLowerCase() || "";
+  const partyStateClean = selectedParty?.stateName?.trim().toLowerCase() || "";
 
-const isSameState =
-  !!companyStateClean && !!partyStateClean && companyStateClean === partyStateClean;
-
-const taxable = labourAmount + partsAmount;
-const gstTotal = (taxable * GST_PCT) / 100;
-const cgst = isSameState ? gstTotal / 2 : 0;
-const sgst = isSameState ? gstTotal / 2 : 0;
-const igst = isSameState ? 0 : gstTotal;
+  const isSameState =
+    !!companyStateClean &&
+    !!partyStateClean &&
+    companyStateClean === partyStateClean;
+const partsTax = partsRows.reduce(
+  (s, r) =>
+    s +
+    ((Number(r.qty) || 0) * (Number(r.rate) || 0) * (Number(r.taxPct) || 0)) / 100,
+  0,
+);
+const taxable = labourAmount + partsAmount;        // labour + parts
+const gstTotal = labourTax + partsTax;             // dono ka tax
+const partySelected = !!selectedParty;
+const cgst = partySelected && isSameState ? gstTotal / 2 : 0;
+const sgst = partySelected && isSameState ? gstTotal / 2 : 0;
+const igst = partySelected && !isSameState ? gstTotal : 0;
 const totalAmount = taxable + gstTotal;
   /* ---------- 1. Closed Job Cards ---------- */
   useEffect(() => {
-  (async () => {
-    try {
-      const companyDetailsId = localStorage.getItem("companyDetailsId");
-      const res = await Get(
-        "superadmin/company-details",
-        { companyDetailsId },
-        false,
-      );
-      if (res.data?.success) {
-        setCompanyState(res.data.data?.state || "");
+    (async () => {
+      try {
+        const companyDetailsId = localStorage.getItem("companyDetailsId");
+        const res = await Get(
+          "superadmin/company-details",
+          { companyDetailsId },
+          false,
+        );
+        if (res.data?.success) {
+          setCompanyState(res.data.data?.state || "");
+        }
+      } catch {
+        // ignore
       }
-    } catch {
-      // ignore
-    }
-  })();
-}, []);
+    })();
+  }, []);
 
-useEffect(() => {
-  (async () => {
-    try {
-      setLoading(true);
-      const financialYearId = localStorage.getItem("financialYearId");
-   const res = await Get("job-card/close/list", { financialYearId, excludeInvoiced: 1 }, false);
-      if (res.data?.success) {
-        const seen = new Set<number>();
-        const list = (res.data.data || [])
-          .map((j: any) => ({
-            id: Number(j.jobCardId ?? j.id),
-            jobCardNo: j.jobCardNo,
-            customerName: j.customerName || "",
-          }))
-          .filter((j: any) => {
-            if (seen.has(j.id)) return false; // ek job card ek hi baar
-            seen.add(j.id);
-            return true;
-          });
-        setJobCards(list);
-      } else {
-        toasterrormsg(res.data?.message || "Failed to load closed job cards");
+  useEffect(() => {
+    (async () => {
+      try {
+        setLoading(true);
+        const financialYearId = localStorage.getItem("financialYearId");
+        const res = await Get(
+          "job-card/close/list",
+          { financialYearId, excludeInvoiced: 1 },
+          false,
+        );
+        if (res.data?.success) {
+          const seen = new Set<number>();
+          const list = (res.data.data || [])
+            .map((j: any) => ({
+              id: Number(j.jobCardId ?? j.id),
+              jobCardNo: j.jobCardNo,
+              customerName: j.customerName || "",
+            }))
+            .filter((j: any) => {
+              if (seen.has(j.id)) return false; // ek job card ek hi baar
+              seen.add(j.id);
+              return true;
+            });
+          setJobCards(list);
+        } else {
+          toasterrormsg(res.data?.message || "Failed to load closed job cards");
+        }
+      } catch {
+        toasterrormsg("Failed to load closed job cards");
+      } finally {
+        setLoading(false);
       }
-    } catch {
-      toasterrormsg("Failed to load closed job cards");
-    } finally {
-      setLoading(false);
-    }
-  })();
-}, []);
+    })();
+  }, []);
 
   /* ---------- 2. Parties (Customer + Sundry Debtors) ---------- */
   useEffect(() => {
@@ -144,7 +174,9 @@ useEffect(() => {
           toasterrormsg(res.data?.message || "Failed to load parties.");
         }
       } catch (err: any) {
-        toasterrormsg(err?.response?.data?.message || "Failed to load parties.");
+        toasterrormsg(
+          err?.response?.data?.message || "Failed to load parties.",
+        );
       }
     })();
   }, []);
@@ -188,12 +220,18 @@ useEffect(() => {
   }, []);
 
   /* ---------- Job Card select -> amounts ---------- */
- const resetAmounts = () => {
+const resetAmounts = () => {
   setLabourAmount(0);
-  setPartsAmount(0);
+  setLabourTax(0);
+  setLabourRows([]);
+  setPartsRows([]);
+  setItemOptions([]);
+  setNewItem(null);
+  setNewQty("1");
+  setNewRate("");
 };
 
-const handleJobCardChange = async (jc: any) => {
+ const handleJobCardChange = async (jc: any) => {
   setSelectedJobCard(jc);
   if (!jc) {
     resetAmounts();
@@ -201,19 +239,80 @@ const handleJobCardChange = async (jc: any) => {
   }
 
   try {
-    const res = await Get("jobcard-close/details", { jobCardId: jc.id }, false);
+    const res = await Get(
+      "jobcard-close/details",
+      { jobCardId: jc.id },
+      false,
+    );
     if (res.data?.success) {
-      const { labour = [] } = res.data.data || {};
+      const { labour = [], parts = [] } = res.data.data || {};
+
+      setLabourRows(labour);
       setLabourAmount(
-        labour.reduce((s: number, l: any) => s + (Number(l.amount) || 0), 0),
+        labour.reduce(
+          (s: number, l: any) => s + (Number(l.taxable ?? l.amount) || 0),
+          0,
+        ),
       );
-      setPartsAmount(0); // parts ka rate aane par yahan calculate hoga
+      setLabourTax(
+        labour.reduce((s: number, l: any) => s + (Number(l.taxAmount) || 0), 0),
+      );
+
+      // dropdown me sirf is job card ke issued items
+      setItemOptions(
+        parts
+          .filter((p: any) => Number(p.issuedQty) > 0)
+          .map((p: any) => ({
+            id: Number(p.itemId),
+            itemCode: p.itemCode,
+            itemName: p.itemName,
+            label: `${p.itemCode} - ${p.itemName}`,
+            hsnCode: p.hsnCode || "",
+            unit: p.unit || "",
+            taxPct: Number(p.taxPct) || 0,
+            issuedQty: Number(p.issuedQty),
+          })),
+      );
+
+      // job card badalne par pehle add kiye items clear
+      setPartsRows([]);
+      setNewItem(null);
+      setNewQty("1");
+      setNewRate("");
     }
   } catch {
     toasterrormsg("Failed to load job card details");
   }
 };
+const handleAddItem = () => {
+  if (!newItem) return toasterrormsg("Please select an item");
+  if (!(Number(newQty) > 0)) return toasterrormsg("Enter qty greater than 0");
+  if (Number(newQty) > Number(newItem.issuedQty))
+    return toasterrormsg(`Qty cannot be more than issued qty (${newItem.issuedQty})`);
+  if (!(Number(newRate) > 0)) return toasterrormsg("Enter rate greater than 0");
+  if (partsRows.some((r) => r.itemId === newItem.id))
+    return toasterrormsg("This item is already added");
 
+  setPartsRows((prev) => [
+    ...prev,
+    {
+      itemId: newItem.id,
+      itemCode: newItem.itemCode,
+      itemName: newItem.itemName,
+      hsnCode: newItem.hsnCode,
+      unit: newItem.unit,
+      taxPct: newItem.taxPct,
+      qty: Number(newQty),
+      rate: Number(newRate),
+    },
+  ]);
+  setNewItem(null);
+  setNewQty("1");
+  setNewRate("");
+};
+
+const removeItem = (itemId: number) =>
+  setPartsRows((prev) => prev.filter((r) => r.itemId !== itemId));
   /* ---------- Terms change ---------- */
   const handleTermsChange = (val: any) => {
     setTerms(val?.id || "Cash");
@@ -221,7 +320,26 @@ const handleJobCardChange = async (jc: any) => {
     setBankAccount(null);
     setDueDate("");
   };
-
+const editItem = (itemId: number) => {
+  const row = partsRows.find((r) => r.itemId === itemId);
+  if (!row) return;
+  const opt = itemOptions.find((o) => o.id === itemId);
+  setPartsRows((prev) => prev.filter((r) => r.itemId !== itemId));
+  setNewItem(
+    opt ?? {
+      id: row.itemId,
+      itemCode: row.itemCode,
+      itemName: row.itemName,
+      label: `${row.itemCode} - ${row.itemName}`,
+      hsnCode: row.hsnCode,
+      unit: row.unit,
+      taxPct: row.taxPct,
+      issuedQty: row.qty,
+    },
+  );
+  setNewQty(String(row.qty));
+  setNewRate(String(row.rate));
+};
   /* ---------- Save ---------- */
   const handleSave = async () => {
     if (!selectedJobCard) {
@@ -232,6 +350,10 @@ const handleJobCardChange = async (jc: any) => {
       toasterrormsg("Please select Party");
       return;
     }
+    if (partsRows.some((r) => !(Number(r.rate) > 0))) {
+  toasterrormsg("Please enter rate (greater than 0) for all parts");
+  return;
+}
     if (terms === "Credit" && !dueDate) {
       toasterrormsg("Due Date is required for Credit terms");
       return;
@@ -280,7 +402,12 @@ const handleJobCardChange = async (jc: any) => {
         chequeClearDate: isCheque ? bankDetails.clearDate : null,
         bankNarration: terms === "Bank" ? bankDetails.narration : null,
         labourAmount,
-        partsAmount,
+          parts: partsRows.map((r) => ({
+  itemId: r.itemId,
+  qty: Number(r.qty),
+  rate: Number(r.rate),
+})),
+      partsRates: partsRows.map((r) => ({ itemId: r.itemId, rate: Number(r.rate) })),
         cgst,
         sgst,
         igst,
@@ -344,7 +471,9 @@ const handleJobCardChange = async (jc: any) => {
 
             <Listbox
               data={TERMS_OPTIONS}
-              value={TERMS_OPTIONS.find((t) => t.id === terms) || TERMS_OPTIONS[0]}
+              value={
+                TERMS_OPTIONS.find((t) => t.id === terms) || TERMS_OPTIONS[0]
+              }
               onChange={handleTermsChange}
               label="Terms"
               displayField="name"
@@ -448,52 +577,214 @@ const handleJobCardChange = async (jc: any) => {
               />
             </div>
           </div>
+<div className="mb-6">
+  <h3 className="mb-3 text-sm font-bold tracking-wider text-gray-500 uppercase">
+    Parts
+  </h3>
 
+<div className="mb-4 flex flex-wrap items-end gap-3">
+  <div className="min-w-[240px] flex-1">
+    <Combobox
+   data={availableItems}
+      displayField="label"
+      value={newItem}
+      onChange={(item: any) => {
+        setNewItem(item);
+        setNewRate("");
+        setNewQty(item ? String(item.issuedQty) : "1");
+      }}
+      label="Select Item"
+      placeholder={selectedJobCard ? "Search issued item" : "Select job card first"}
+      searchFields={["itemCode", "itemName"]}
+      disabled={!selectedJobCard}
+    />
+  </div>
+
+  <div className="w-32">
+    <Input label="HSN" value={newItem?.hsnCode || ""} disabled className="bg-gray-50" />
+  </div>
+
+  <div className="w-24">
+    <Input label="Unit" value={newItem?.unit || ""} disabled className="bg-gray-50" />
+  </div>
+
+  <div className="w-20">
+    <Input
+      label="Tax %"
+      value={newItem ? `${newItem.taxPct}%` : ""}
+      disabled
+      className="bg-gray-50 text-center"
+    />
+  </div>
+
+  <div className="w-20">
+    <Input
+      label="Qty"
+      type="number"
+      min="0"
+      step="any"
+      value={newQty}
+      className="text-right"
+      onChange={(e) => setNewQty(e.target.value)}
+    />
+  </div>
+
+  <div className="w-32">
+    <Input
+      label="Rate"
+      type="number"
+      min="0"
+      step="any"
+      value={newRate}
+      placeholder="0.00"
+      className="text-right"
+      onChange={(e) => setNewRate(e.target.value)}
+    />
+  </div>
+
+  <Button
+    type="button"
+    color="primary"
+    onClick={handleAddItem}
+    title="Add item"
+    className="h-10 w-10 shrink-0 p-0"
+  >
+    <CheckIcon className="size-5" />
+  </Button>
+</div>
+
+  {partsRows.length > 0 && (
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[720px] border-collapse text-sm [&_td]:border [&_td]:border-gray-200 [&_td]:px-3 [&_td]:py-2 [&_th]:border [&_th]:border-gray-200 [&_th]:px-3 [&_th]:py-2">
+        <thead>
+          <tr className="bg-gray-100 text-left dark:bg-gray-700">
+            {["Item Code", "Item Name", "HSN", "Unit", "Qty", "Rate", "Tax %", "Amount", ""].map((h) => (
+              <th key={h}>{h}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {partsRows.map((r) => (
+            <tr key={r.itemId}>
+              <td>{r.itemCode}</td>
+              <td>{r.itemName}</td>
+              <td>{r.hsnCode}</td>
+              <td>{r.unit}</td>
+              <td className="text-right">{r.qty}</td>
+              <td className="text-right">{Number(r.rate).toFixed(2)}</td>
+              <td className="text-right">{r.taxPct ? `${r.taxPct}%` : "-"}</td>
+              <td className="text-right">{(r.qty * r.rate).toFixed(2)}</td>
+             <td className="text-center">
+  <div className="flex items-center justify-center gap-3">
+    <button
+      type="button"
+      onClick={() => editItem(r.itemId)}
+      title="Edit"
+      className="text-primary-600"
+    >
+      <PencilSquareIcon className="size-4" />
+    </button>
+    <button
+      type="button"
+      onClick={() => removeItem(r.itemId)}
+      title="Delete"
+      className="text-red-600"
+    >
+      <TrashIcon className="size-4" />
+    </button>
+  </div>
+</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )}
+</div>
+{labourRows.length > 0 && (
+  <div className="mb-6 overflow-x-auto">
+    <h3 className="mb-3 text-sm font-bold text-gray-500 uppercase">Labour</h3>
+    <table className="w-full min-w-[700px] border-collapse text-sm [&_td]:border [&_td]:border-gray-200 [&_td]:px-3 [&_td]:py-2 [&_th]:border [&_th]:border-gray-200 [&_th]:px-3 [&_th]:py-2">
+      <thead>
+        <tr className="bg-gray-100 text-left dark:bg-gray-700">
+          {["Labour Code", "Labour Name", "Amount", "Tax %", "Tax Amt", "Total"].map((h) => (
+            <th key={h}>{h}</th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {labourRows.map((l) => (
+          <tr key={l.id}>
+            <td>{l.labourCode}</td>
+            <td>{l.labourName}</td>
+            <td className="text-right">{Number(l.taxable).toFixed(2)}</td>
+            <td className="text-right">
+              {l.taxAmount > 0 ? `${Number(((l.taxAmount / l.taxable) * 100).toFixed(2))}%` : "-"}
+            </td>
+            <td className="text-right">{Number(l.taxAmount).toFixed(2)}</td>
+            <td className="text-right">{Number(l.amount).toFixed(2)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+)}
           {/* AMOUNTS */}
-       <div className="mt-8 border-t border-dashed border-gray-300 pt-6 dark:border-gray-600">
+       {/* AMOUNTS */}
+<div className="mt-8 border-t border-dashed border-gray-300 pt-6 dark:border-gray-600">
   <h3 className="mb-4 text-sm font-bold tracking-wider text-gray-500 uppercase">
     Amount Summary
   </h3>
 
+  {/* Row 1: amount + apna apna tax */}
+  <div className="mb-4 grid grid-cols-2 gap-4 md:grid-cols-4">
+    {[
+      ["Labour Amount", labourAmount],
+      ["Labour Tax", labourTax],
+      ["Parts Amount", partsAmount],
+      ["Parts Tax", partsTax],
+    ].map(([label, val]) => (
+      <div key={label as string}>
+        <label className="mb-1 block text-xs text-gray-500">{label}</label>
+        <Input value={Number(val).toFixed(2)} disabled className="bg-gray-50 text-right" />
+      </div>
+    ))}
+  </div>
+
+  {/* Row 2: dono ka total, phir GST split */}
   <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-6">
     <div>
-      <label className="mb-1 block text-xs text-gray-500">Labour Amount</label>
-      <Input value={labourAmount.toFixed(2)} disabled className="bg-gray-50 text-right" />
+      <label className="mb-1 block text-xs text-gray-500">Taxable (Labour + Parts)</label>
+      <Input value={taxable.toFixed(2)} disabled className="bg-gray-50 text-right" />
     </div>
 
     <div>
-      <label className="mb-1 block text-xs text-gray-500">Parts Amount</label>
-      <Input value={partsAmount.toFixed(2)} disabled className="bg-gray-50 text-right" />
+      <label className="mb-1 block text-xs text-gray-500">Total Tax</label>
+      <Input value={gstTotal.toFixed(2)} disabled className="bg-gray-50 text-right" />
     </div>
 
-    {isSameState ? (
+    {partySelected && isSameState && (
       <>
         <div>
-          <label className="mb-1 block text-xs text-gray-500">
-            CGST ({GST_PCT / 2}%)
-          </label>
+          <label className="mb-1 block text-xs text-gray-500">CGST</label>
           <Input value={cgst.toFixed(2)} disabled className="bg-gray-50 text-right" />
         </div>
         <div>
-          <label className="mb-1 block text-xs text-gray-500">
-            SGST ({GST_PCT / 2}%)
-          </label>
+          <label className="mb-1 block text-xs text-gray-500">SGST</label>
           <Input value={sgst.toFixed(2)} disabled className="bg-gray-50 text-right" />
         </div>
       </>
-    ) : (
+    )}
+
+    {partySelected && !isSameState && (
       <div>
-        <label className="mb-1 block text-xs text-gray-500">
-          IGST ({GST_PCT}%)
-        </label>
+        <label className="mb-1 block text-xs text-gray-500">IGST</label>
         <Input value={igst.toFixed(2)} disabled className="bg-gray-50 text-right" />
       </div>
     )}
 
     <div className="col-span-2 md:col-span-3 lg:col-span-2">
-      <label className="text-primary-600 mb-1 block text-xs font-semibold">
-        Total Amount
-      </label>
+      <label className="text-primary-600 mb-1 block text-xs font-semibold">Total Amount</label>
       <Input
         value={totalAmount.toFixed(2)}
         disabled

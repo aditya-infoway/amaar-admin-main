@@ -113,6 +113,28 @@ const handlePrintRow = async (row: Invoice) => {
     toasterrormsg(err?.message || "Failed to print invoice.");
   }
 };
+const handlePrintRow2 = async (row: Invoice) => {
+  try {
+    const res = await GetBlob(`invoice/print2/${row.id}`); // ✅ naya endpoint
+    const blob: Blob = res.data;
+
+    if (!blob.type.includes("application/pdf")) {
+      const text = await blob.text();
+      let msg = "Failed to generate invoice.";
+      try {
+        msg = JSON.parse(text).message || msg;
+      } catch {}
+      toasterrormsg(msg);
+      return;
+    }
+
+    const blobUrl = window.URL.createObjectURL(blob);
+    window.open(blobUrl, "_blank");
+    setTimeout(() => window.URL.revokeObjectURL(blobUrl), 60_000);
+  } catch (err: any) {
+    toasterrormsg(err?.message || "Failed to print invoice.");
+  }
+};
 
  const table = useReactTable({
   data: filteredData,
@@ -123,6 +145,7 @@ const handlePrintRow = async (row: Invoice) => {
  meta: {
   viewRow: (row: Invoice) => navigate(`${BASE_PATH}/view/${row.id}`),
   printRow: handlePrintRow,
+    printRow2: handlePrintRow2,
 },
   filterFns: { fuzzy: fuzzyFilter },
   globalFilterFn: fuzzyFilter,
