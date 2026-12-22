@@ -177,10 +177,14 @@ export function JobCardForm() {
 
   // ---- Dynamic dropdown data ----
   // TODO: url aur keys apne backend ke hisaab se check kar lena
+  // ---- Dynamic dropdown data ----
   useEffect(() => {
     (async () => {
       const [insp, jt, st, cp] = await Promise.all([
-        loadOptions("inspection/list", "inspectionId", "inspectionNo"),
+        loadOptions("inspection/list", "inspectionId", "inspectionNo", {
+          excludeJobCard: 1,
+          ...(id ? { jobCardId: id } : {}),
+        }),
         loadOptions("master/jobtype/list", "jobTypeId", "jobTypeName", {
           status: ACTIVE,
         }),
@@ -201,7 +205,7 @@ export function JobCardForm() {
       setServiceTypeOptions(st);
       setComplaintOptions(cp);
     })();
-  }, []);
+  }, [id]);
   // Create form khulte hi next Job Card No (preview)
   useEffect(() => {
     if (isEdit) return;
@@ -220,33 +224,33 @@ export function JobCardForm() {
   }, [isEdit, setValue]);
   // ---- Edit mode ----
   useEffect(() => {
-  if (isEdit && id) {
-    (async () => {
-      try {
-        const res = await jobCardApi.getById(id);
-        const data = res?.data?.data || res?.data;
-        if (data) {
-          // JSON se aaya plain object ko Delta instance banao
-          const rawDiag = data.technicalDiagnosis;
-          const diagnosis = new Delta(
-            Array.isArray(rawDiag) ? rawDiag : (rawDiag?.ops ?? []),
-          );
+    if (isEdit && id) {
+      (async () => {
+        try {
+          const res = await jobCardApi.getById(id);
+          const data = res?.data?.data || res?.data;
+          if (data) {
+            // JSON se aaya plain object ko Delta instance banao
+            const rawDiag = data.technicalDiagnosis;
+            const diagnosis = new Delta(
+              Array.isArray(rawDiag) ? rawDiag : (rawDiag?.ops ?? []),
+            );
 
-          reset({
-            ...emptyFormValues,
-            ...data,
-            technicalDiagnosis: diagnosis,
-            complaints: data.complaints?.length
-              ? data.complaints
-              : [{ value: "" }],
-          });
+            reset({
+              ...emptyFormValues,
+              ...data,
+              technicalDiagnosis: diagnosis,
+              complaints: data.complaints?.length
+                ? data.complaints
+                : [{ value: "" }],
+            });
+          }
+        } catch (err) {
+          toasterrormsg("Failed to load job card details");
         }
-      } catch (err) {
-        toasterrormsg("Failed to load job card details");
-      }
-    })();
-  }
-}, [id, isEdit, reset]);
+      })();
+    }
+  }, [id, isEdit, reset]);
 
   // Inspection select hote hi baaki fields auto
   const handleInspectionSelect = (item: Opt | null) => {
@@ -256,44 +260,43 @@ export function JobCardForm() {
     setValue("vehicleNumber", item?.vehicleNumber ?? "");
     setValue("vehicleModel", item?.vehicleModel ?? "");
   };
-const onSubmit = async (data: JobCardFormValues) => {
-  try {
-    setSubmitting(true);
+  const onSubmit = async (data: JobCardFormValues) => {
+    try {
+      setSubmitting(true);
 
-    // sirf form ki fields (backend ka extra data hata do)
-    const clean = Object.fromEntries(
-      Object.keys(emptyFormValues).map((k) => [
-        k,
-        (data as any)[k],
-      ]),
-    ) as Partial<JobCardFormValues>;
-    delete clean.jobCardNo; // backend khud generate karta hai
+      // sirf form ki fields (backend ka extra data hata do)
+      const clean = Object.fromEntries(
+        Object.keys(emptyFormValues).map((k) => [k, (data as any)[k]]),
+      ) as Partial<JobCardFormValues>;
+      delete clean.jobCardNo; // backend khud generate karta hai
 
-    let res;
-    if (isEdit && id) {
-      res = await jobCardApi.update({ ...clean, id: Number(id) });
-    } else {
-      res = await jobCardApi.create({
-        ...clean,
-        financialYearId: Number(localStorage.getItem("financialYearId") || 0),
-        createdBy: Number(localStorage.getItem("companyId") || 0),
-        createdType: "Super Admin",
-      });
+      let res;
+      if (isEdit && id) {
+        res = await jobCardApi.update({ ...clean, id: Number(id) });
+      } else {
+        res = await jobCardApi.create({
+          ...clean,
+          financialYearId: Number(localStorage.getItem("financialYearId") || 0),
+          createdBy: Number(localStorage.getItem("companyId") || 0),
+          createdType: "Super Admin",
+        });
+      }
+
+      if (res?.data?.success === false) {
+        toasterrormsg(res.data.message || "Something went wrong.");
+        return;
+      }
+
+      toastsuccessmsg(
+        `Job Card ${isEdit ? "updated" : "created"} successfully`,
+      );
+      navigate(LIST_PATH);
+    } catch (err: any) {
+      toasterrormsg("Something went wrong. Please try again.");
+    } finally {
+      setSubmitting(false);
     }
-
-    if (res?.data?.success === false) {
-      toasterrormsg(res.data.message || "Something went wrong.");
-      return;
-    }
-
-    toastsuccessmsg(`Job Card ${isEdit ? "updated" : "created"} successfully`);
-    navigate(LIST_PATH);
-  } catch (err: any) {
-    toasterrormsg("Something went wrong. Please try again.");
-  } finally {
-    setSubmitting(false);
-  }
-};
+  };
 
   const renderCombobox = (
     name:
@@ -334,7 +337,7 @@ const onSubmit = async (data: JobCardFormValues) => {
             type="button"
             variant="outlined"
             color="primary"
-           onClick={() => navigate(LIST_PATH)}
+            onClick={() => navigate(LIST_PATH)}
             className="flex h-10 w-10 items-center justify-center p-0"
             title="Back"
           >
@@ -363,7 +366,11 @@ const onSubmit = async (data: JobCardFormValues) => {
                 name="jobCardDate"
                 render={({ field: { value, onChange } }) => (
                   <DatePicker
-                    label="Job Card Date *"
+                    label={
+                      <>
+                        Job Card Date <span className="text-red-500">*</span>
+                      </>
+                    }
                     placeholder="Choose date..."
                     value={value}
                     onChange={(_dates, dateStr) => onChange(dateStr)}
@@ -377,7 +384,11 @@ const onSubmit = async (data: JobCardFormValues) => {
                 name="jobCardTime"
                 render={({ field: { value, onChange } }) => (
                   <DatePicker
-                    label="Job Card Time *"
+                    label={
+                      <>
+                        Job Card Time <span className="text-red-500">*</span>
+                      </>
+                    }
                     placeholder="Choose time..."
                     value={value}
                     onChange={(_dates, timeStr) => onChange(timeStr)}
@@ -401,7 +412,11 @@ const onSubmit = async (data: JobCardFormValues) => {
                       inspectionOptions.find((o) => o.id === value) || null
                     }
                     onChange={handleInspectionSelect}
-                    label="Inspection No. *"
+                    label={
+                      <>
+                        Inspection No <span className="text-red-500">*</span>
+                      </>
+                    }
                     placeholder="Search or Select Inspection"
                     displayField="label"
                     error={errors.inspectionId?.message}
@@ -588,7 +603,7 @@ const onSubmit = async (data: JobCardFormValues) => {
           <div className="dark:border-dark-500 mt-6 flex justify-end gap-3 border-t border-gray-200 pt-6">
             <Button
               type="button"
-             onClick={() => navigate(LIST_PATH)}
+              onClick={() => navigate(LIST_PATH)}
               variant="outlined"
               color="primary"
             >

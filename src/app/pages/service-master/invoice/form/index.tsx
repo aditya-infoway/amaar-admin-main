@@ -231,21 +231,31 @@ const resetAmounts = () => {
   setNewRate("");
 };
 
- const handleJobCardChange = async (jc: any) => {
-  setSelectedJobCard(jc);
-  if (!jc) {
-    resetAmounts();
-    return;
-  }
+   const handleJobCardChange = async (jc: any) => {
+    setSelectedJobCard(jc);
+    resetAmounts(); // purane job card ka data turant clear
+    if (!jc) return;
 
-  try {
-    const res = await Get(
-      "jobcard-close/details",
-      { jobCardId: jc.id },
-      false,
-    );
-    if (res.data?.success) {
+    try {
+      const [res, netRes] = await Promise.all([
+        Get("jobcard-close/details", { jobCardId: jc.id, _t: Date.now() }, false),
+        Get("job-card/close-details", { jobCardId: jc.id, _t: Date.now() }, false),
+      ]);
+
+      if (!res.data?.success || !netRes.data?.success) {
+        toasterrormsg("Failed to load job card details");
+        return;
+      }
+
       const { labour = [], parts = [] } = res.data.data || {};
+
+      // itemId -> net qty (issued - returned)
+      const netById = new Map<number, number>(
+        (netRes.data.data?.parts || []).map((p: any) => [
+          Number(p.itemId),
+          Number(p.netQty) || 0,
+        ]),
+      );
 
       setLabourRows(labour);
       setLabourAmount(
@@ -258,10 +268,9 @@ const resetAmounts = () => {
         labour.reduce((s: number, l: any) => s + (Number(l.taxAmount) || 0), 0),
       );
 
-      // dropdown me sirf is job card ke issued items
+      // dropdown me sirf wo items jinki net qty 0 se zyada hai
       setItemOptions(
         parts
-          .filter((p: any) => Number(p.issuedQty) > 0)
           .map((p: any) => ({
             id: Number(p.itemId),
             itemCode: p.itemCode,
@@ -270,20 +279,14 @@ const resetAmounts = () => {
             hsnCode: p.hsnCode || "",
             unit: p.unit || "",
             taxPct: Number(p.taxPct) || 0,
-            issuedQty: Number(p.issuedQty),
-          })),
+            issuedQty: netById.get(Number(p.itemId)) || 0, // yahan NET qty hai
+          }))
+          .filter((p: any) => p.issuedQty > 0),
       );
-
-      // job card badalne par pehle add kiye items clear
-      setPartsRows([]);
-      setNewItem(null);
-      setNewQty("1");
-      setNewRate("");
+    } catch {
+      toasterrormsg("Failed to load job card details");
     }
-  } catch {
-    toasterrormsg("Failed to load job card details");
-  }
-};
+  };
 const handleAddItem = () => {
   if (!newItem) return toasterrormsg("Please select an item");
   if (!(Number(newQty) > 0)) return toasterrormsg("Enter qty greater than 0");

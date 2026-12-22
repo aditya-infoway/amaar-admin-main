@@ -204,6 +204,60 @@ export default function InvoiceViewPage() {
                   </table>
                 </div>
               )}
+              {inv.labour?.length > 0 && (
+                <div className="mt-6 overflow-x-auto">
+                  <h3 className="mb-3 text-sm font-bold tracking-wider text-gray-500 uppercase">
+                    Labour
+                  </h3>
+                  <table className="w-full min-w-[700px] border-collapse text-sm">
+                    <thead>
+                      <tr className="bg-gray-100 text-left dark:bg-gray-700">
+                        {[
+                          "Labour Code",
+                          "Labour Name",
+                          "Amount",
+                          "Tax %",
+                          "Tax Amt",
+                          "Total",
+                        ].map((h) => (
+                          <th
+                            key={h}
+                            className="border border-gray-200 px-3 py-2 dark:border-gray-600"
+                          >
+                            {h}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {inv.labour.map((l: any) => (
+                        <tr key={l.invoiceLabourId}>
+                          <td className="border border-gray-200 px-3 py-2 dark:border-gray-600">
+                            {l.labourCode}
+                          </td>
+                          <td className="border border-gray-200 px-3 py-2 dark:border-gray-600">
+                            {l.labourName}
+                          </td>
+                          <td className="border border-gray-200 px-3 py-2 text-right dark:border-gray-600">
+                            {fmt(l.taxable)}
+                          </td>
+                          <td className="border border-gray-200 px-3 py-2 text-right dark:border-gray-600">
+                            {Number(l.taxAmount) > 0 && Number(l.taxable) > 0
+                              ? `${((Number(l.taxAmount) / Number(l.taxable)) * 100).toFixed(2)}%`
+                              : "-"}
+                          </td>
+                          <td className="border border-gray-200 px-3 py-2 text-right dark:border-gray-600">
+                            {fmt(l.taxAmount)}
+                          </td>
+                          <td className="border border-gray-200 px-3 py-2 text-right dark:border-gray-600">
+                            {fmt(l.amount)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
               {/* AMOUNTS */}
               <div className="mt-8 border-t border-dashed border-gray-300 pt-6 dark:border-gray-600">
                 <h3 className="mb-4 text-sm font-bold tracking-wider text-gray-500 uppercase">
