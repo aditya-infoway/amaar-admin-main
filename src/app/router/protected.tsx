@@ -989,12 +989,7 @@ const protectedRoutes: RouteObject = {
                     ).default,
                   }),
                 },
-                {
-  path: "print/:id",
-  lazy: async () => ({
-    Component: (await import("@/app/pages/service-master/invoice/print")).default,
-  }),
-},
+
               ],
             },
           ],

@@ -21,6 +21,7 @@ import { ItemGroupDrawer } from "../iteam-group/CategoryDrawer.tsx"; // path/fil
 import type { ItemGroup } from "../iteam-group/data";
 import { SubGroupDrawer } from "../sub-group/SubgroupDrawer.tsx"; // path/file name check karo
 import type { SubGroup } from "../sub-group/data";
+import { MultiSelect } from "@/components/shared/form/MultiSelect";
 interface ItemMasterFormValues {
   itemCode: string;
   itemName: string;
@@ -38,6 +39,7 @@ interface ItemMasterFormValues {
   width: string;
   weight: string;
   stockMapping: boolean;
+  setChildItemIds: string[];
   minQty: string;
   maxQty: string;
   // purchasePrice: string;
@@ -60,6 +62,7 @@ const emptyFormValues: ItemMasterFormValues = {
   unitId: "",
   taxSlab: "",
   openingStock: "",
+  setChildItemIds: [], 
   stockValue: "",
   thickness: "",
   length: "",
@@ -179,6 +182,8 @@ export default function ItemMasterFormPage() {
   const [loadingUoms, setLoadingUoms] = useState(true);
   const [groupDrawerOpen, setGroupDrawerOpen] = useState(false);
   const [subGroupDrawerOpen, setSubGroupDrawerOpen] = useState(false);
+  const [setItemOptions, setSetItemOptions] = useState<{ id: string; name: string }[]>([]);
+const [loadingSetItems, setLoadingSetItems] = useState(false);
   const {
     register,
     handleSubmit,
@@ -207,7 +212,8 @@ export default function ItemMasterFormPage() {
   const stockMapping = watch("stockMapping");
   // const barcodeType = watch("barcodeType");
   const selectedCategoryId = watch("itemCategoryId");
-
+const selectedUnitId = watch("unitId");
+const isSetUnit = selectedUnitId === "SET";
   // ---- Item Category — dynamic from Item Category master ----
   // ---- Item Category: dynamic from Item Category master ----
   // ---- Unit / UOM: dynamic from UOM master ----
@@ -220,7 +226,7 @@ export default function ItemMasterFormPage() {
         id: String(u.uomId),
         label: u.uomName,
       }));
-      setUomOptions(mapped);
+      setUomOptions([...mapped, { id: "SET", label: "Set" }]); // static Set
       return mapped;
     } catch (err) {
       toasterrormsg("Failed to load units");
@@ -229,7 +235,29 @@ export default function ItemMasterFormPage() {
       setLoadingUoms(false);
     }
   };
+const fetchSetItems = async () => {
+  try {
+    setLoadingSetItems(true);
+    const excludeParam = isEdit && id ? `?excludeItemId=${id}` : "";
+    const res = await Get(`master/itemmaster/set-items${excludeParam}`, {}, false);
+    const list = res?.data?.data || [];
+    setSetItemOptions(
+      list.map((i: any) => ({
+        id: String(i.itemId),
+        name: `${i.itemCode} - ${i.itemName}`,
+      }))
+    );
+  } catch (err) {
+    toasterrormsg("Failed to load set items");
+  } finally {
+    setLoadingSetItems(false);
+  }
+};
 
+useEffect(() => {
+  if (isSetUnit) fetchSetItems();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+}, [isSetUnit]);
   useEffect(() => {
     fetchUoms();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -552,15 +580,15 @@ export default function ItemMasterFormPage() {
   const handleSaveLocation = async (loc: Location) => {
     try {
       // Spread mat karo, sirf zaroori fields bhejo
-       const companyId = localStorage.getItem("companyId") || "";
+      const companyId = localStorage.getItem("companyId") || "";
 
-    const payload = {
-      locationCode: loc.locationCode,
-      locationName: loc.locationName,
-      status: loc.status,
-      createdBy: Number(companyId),
-      createdType: "Super Admin",
-    };
+      const payload = {
+        locationCode: loc.locationCode,
+        locationName: loc.locationName,
+        status: loc.status,
+        createdBy: Number(companyId),
+        createdType: "Super Admin",
+      };
 
       const res = await Post("master/location/create", payload, false);
 
@@ -628,7 +656,14 @@ export default function ItemMasterFormPage() {
                 ? `G-${item.groupId}`
                 : "",
 
-            unitId: item.unitId ? String(item.unitId) : "",
+            unitId: item.unitId
+              ? String(item.unitId)
+              : String(item.unit || "").toLowerCase() === "set"
+                ? "SET"
+                : "",
+                setChildItemIds: Array.isArray(item.setChildItemIds)
+  ? item.setChildItemIds.map(String)
+  : [],
             taxSlab: item.taxSlab || "",
             openingStock:
               item.openingStock != null ? String(item.openingStock) : "",
@@ -833,7 +868,8 @@ export default function ItemMasterFormPage() {
 
       const payload = {
         ...formData,
-          unitId: Number(data.unitId),
+        unitId: data.unitId === "SET" ? null : Number(data.unitId),
+        unit: data.unitId === "SET" ? "Set" : undefined,
         itemCategoryId: Number(data.itemCategoryId),
         groupId: Number(selectedGroup?.groupId),
         subGroupId: selectedGroup?.subGroupId
@@ -847,6 +883,8 @@ export default function ItemMasterFormPage() {
         length: data.length ? Number(data.length) : null,
         width: data.width ? Number(data.width) : null,
         weight: data.weight ? Number(data.weight) : null,
+          setChildItemIds:
+    data.unitId === "SET" ? (data.setChildItemIds || []).map(Number) : [],
       };
       let res;
 
@@ -1122,19 +1160,26 @@ export default function ItemMasterFormPage() {
                       rules={{ required: "Unit is required" }}
                       render={({ field: { value, onChange } }) => (
                         <Combobox
-                          data={uomOptions}
-                          value={
-                            uomOptions.find((item) => item.id === value) || null
-                          }
-                          onChange={(item: any) => onChange(item?.id || "")}
-                          label="Unit / UOM"
-                          placeholder={
-                            loadingUoms ? "Loading..." : "Select unit"
-                          }
-                          displayField="label"
-                          error={errors.unitId?.message}
-                          searchFields={["label"]}
-                        />
+  data={uomOptions}
+  value={
+    uomOptions.find((item) => item.id === value) || null
+  }
+  onChange={(item: any) => {
+    const newUnit = item?.id || "";
+    onChange(newUnit);
+    if (newUnit !== "SET") {
+      setValue("setChildItemIds", [], { shouldDirty: true });
+      clearErrors("setChildItemIds");
+    }
+  }}
+  label="Unit / UOM"
+  placeholder={
+    loadingUoms ? "Loading..." : "Select unit"
+  }
+  displayField="label"
+  error={errors.unitId?.message}
+  searchFields={["label"]}
+/>
                       )}
                     />
                   </div>
@@ -1143,6 +1188,42 @@ export default function ItemMasterFormPage() {
                     onClick={() => setUomDrawerOpen(true)}
                   />
                 </div>
+                {isSetUnit && setItemOptions.length > 0 && (
+  <div className="sm:col-span-2 lg:col-span-3">
+    <Controller
+      control={control}
+      name="setChildItemIds"
+      rules={{
+        validate: (value) =>
+          !isSetUnit || setItemOptions.length === 0 || (value && value.length > 0)
+            ? true
+            : "Please select at least one set item",
+      }}
+      render={({ field: { value, onChange } }) => (
+        <>
+          <label className="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300">
+            Set Items
+          </label>
+          <MultiSelect
+            data={setItemOptions}
+            displayField="name"
+            value={setItemOptions.filter((o) => (value || []).includes(o.id))}
+            onChange={(selected) => onChange(selected.map((s) => s.id))}
+            placeholder={
+              loadingSetItems ? "Loading..." : "Select set items"
+            }
+            searchFields={["name"]}
+          />
+          {errors.setChildItemIds?.message && (
+            <p className="mt-1 text-xs text-red-500">
+              {errors.setChildItemIds.message}
+            </p>
+          )}
+        </>
+      )}
+    />
+  </div>
+)}
                 <Input
                   {...register("thickness", {
                     min: {

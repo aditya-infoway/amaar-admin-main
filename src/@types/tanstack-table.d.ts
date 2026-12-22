@@ -12,6 +12,7 @@ declare module "@tanstack/react-table" {
     openViewDrawer?: (row: TData) => void;
     viewRow?: (row: TData) => void;
     printRow?: (row: any) => void;
+       printRow2?: (row: any) => void; 
     toggleStatus?: (row: any) => void | Promise<void>;
     updateData?: (rowIndex: number, columnId: string, value: unknown) => void;
     setTableSettings?: Dispatch<SetStateAction<TableSettings>>;
