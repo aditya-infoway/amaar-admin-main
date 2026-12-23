@@ -22,6 +22,7 @@ import type { ItemGroup } from "../iteam-group/data";
 import { SubGroupDrawer } from "../sub-group/SubgroupDrawer.tsx"; // path/file name check karo
 import type { SubGroup } from "../sub-group/data";
 import { MultiSelect } from "@/components/shared/form/MultiSelect";
+import { SetItemsDrawer, type SetChildRow } from "./SetItemsDrawer";
 interface ItemMasterFormValues {
   itemCode: string;
   itemName: string;
@@ -39,7 +40,7 @@ interface ItemMasterFormValues {
   width: string;
   weight: string;
   stockMapping: boolean;
-  setChildItemIds: string[];
+  setChildItems: SetChildRow[];
   minQty: string;
   maxQty: string;
   // purchasePrice: string;
@@ -62,7 +63,7 @@ const emptyFormValues: ItemMasterFormValues = {
   unitId: "",
   taxSlab: "",
   openingStock: "",
-  setChildItemIds: [], 
+  setChildItems: [],
   stockValue: "",
   thickness: "",
   length: "",
@@ -161,7 +162,7 @@ export default function ItemMasterFormPage() {
   const navigate = useNavigate();
 
   const isEdit = Boolean(id);
-
+;
   const [categoryOptions, setCategoryOptions] = useState<CategoryOptionItem[]>(
     [],
   );
@@ -182,8 +183,10 @@ export default function ItemMasterFormPage() {
   const [loadingUoms, setLoadingUoms] = useState(true);
   const [groupDrawerOpen, setGroupDrawerOpen] = useState(false);
   const [subGroupDrawerOpen, setSubGroupDrawerOpen] = useState(false);
-  const [setItemOptions, setSetItemOptions] = useState<{ id: string; name: string }[]>([]);
-const [loadingSetItems, setLoadingSetItems] = useState(false);
+  const [setItemOptions, setSetItemOptions] = useState<
+    { id: string; name: string }[]
+  >([]);
+  const [loadingSetItems, setLoadingSetItems] = useState(false);
   const {
     register,
     handleSubmit,
@@ -209,11 +212,13 @@ const [loadingSetItems, setLoadingSetItems] = useState(false);
     };
   }, [isDirty, setDirty]);
 
+  const [setDrawerOpen, setSetDrawerOpen] = useState(false);
+  const setChildItems = watch("setChildItems")
   const stockMapping = watch("stockMapping");
   // const barcodeType = watch("barcodeType");
   const selectedCategoryId = watch("itemCategoryId");
-const selectedUnitId = watch("unitId");
-const isSetUnit = selectedUnitId === "SET";
+  const selectedUnitId = watch("unitId");
+  const isSetUnit = selectedUnitId === "SET";
   // ---- Item Category — dynamic from Item Category master ----
   // ---- Item Category: dynamic from Item Category master ----
   // ---- Unit / UOM: dynamic from UOM master ----
@@ -235,29 +240,33 @@ const isSetUnit = selectedUnitId === "SET";
       setLoadingUoms(false);
     }
   };
-const fetchSetItems = async () => {
-  try {
-    setLoadingSetItems(true);
-    const excludeParam = isEdit && id ? `?excludeItemId=${id}` : "";
-    const res = await Get(`master/itemmaster/set-items${excludeParam}`, {}, false);
-    const list = res?.data?.data || [];
-    setSetItemOptions(
-      list.map((i: any) => ({
-        id: String(i.itemId),
-        name: `${i.itemCode} - ${i.itemName}`,
-      }))
-    );
-  } catch (err) {
-    toasterrormsg("Failed to load set items");
-  } finally {
-    setLoadingSetItems(false);
-  }
-};
+  const fetchSetItems = async () => {
+    try {
+      setLoadingSetItems(true);
+      const excludeParam = isEdit && id ? `?excludeItemId=${id}` : "";
+      const res = await Get(
+        `master/itemmaster/set-items${excludeParam}`,
+        {},
+        false,
+      );
+      const list = res?.data?.data || [];
+      setSetItemOptions(
+        list.map((i: any) => ({
+          id: String(i.itemId),
+          name: `${i.itemCode} - ${i.itemName}`,
+        })),
+      );
+    } catch (err) {
+      toasterrormsg("Failed to load set items");
+    } finally {
+      setLoadingSetItems(false);
+    }
+  };
 
-useEffect(() => {
-  if (isSetUnit) fetchSetItems();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-}, [isSetUnit]);
+  useEffect(() => {
+    if (isSetUnit) fetchSetItems();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isSetUnit]);
   useEffect(() => {
     fetchUoms();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -661,9 +670,12 @@ useEffect(() => {
               : String(item.unit || "").toLowerCase() === "set"
                 ? "SET"
                 : "",
-                setChildItemIds: Array.isArray(item.setChildItemIds)
-  ? item.setChildItemIds.map(String)
-  : [],
+            setChildItems: Array.isArray(item.setChildItems)
+              ? item.setChildItems.map((c: any) => ({
+                  itemId: String(c.itemId),
+                  qty: Number(c.qty) || 1,
+                }))
+              : [],
             taxSlab: item.taxSlab || "",
             openingStock:
               item.openingStock != null ? String(item.openingStock) : "",
@@ -865,7 +877,13 @@ useEffect(() => {
 
       // "G-1" / "S-3" ko decode karke asli groupId + subGroupId nikalo
       const selectedGroup = allGroupOptions.find((g) => g.id === data.groupId);
-
+      if (data.unitId === "SET" && (data.setChildItems || []).length === 0) {
+        toasterrormsg("Please add at least one set item");
+        setSetDrawerOpen(true);
+        isSavingRef.current = false;
+        setSubmitting(false);
+        return;
+      }
       const payload = {
         ...formData,
         unitId: data.unitId === "SET" ? null : Number(data.unitId),
@@ -883,8 +901,13 @@ useEffect(() => {
         length: data.length ? Number(data.length) : null,
         width: data.width ? Number(data.width) : null,
         weight: data.weight ? Number(data.weight) : null,
-          setChildItemIds:
-    data.unitId === "SET" ? (data.setChildItemIds || []).map(Number) : [],
+        setChildItems:
+          data.unitId === "SET"
+            ? (data.setChildItems || []).map((c) => ({
+                itemId: Number(c.itemId),
+                qty: Number(c.qty),
+              }))
+            : [],
       };
       let res;
 
@@ -1160,26 +1183,29 @@ useEffect(() => {
                       rules={{ required: "Unit is required" }}
                       render={({ field: { value, onChange } }) => (
                         <Combobox
-  data={uomOptions}
-  value={
-    uomOptions.find((item) => item.id === value) || null
-  }
-  onChange={(item: any) => {
-    const newUnit = item?.id || "";
-    onChange(newUnit);
-    if (newUnit !== "SET") {
-      setValue("setChildItemIds", [], { shouldDirty: true });
-      clearErrors("setChildItemIds");
-    }
-  }}
-  label="Unit / UOM"
-  placeholder={
-    loadingUoms ? "Loading..." : "Select unit"
-  }
-  displayField="label"
-  error={errors.unitId?.message}
-  searchFields={["label"]}
-/>
+                          data={uomOptions}
+                          value={
+                            uomOptions.find((item) => item.id === value) || null
+                          }
+                          onChange={(item: any) => {
+                            const newUnit = item?.id || "";
+                            onChange(newUnit);
+                            if (newUnit === "SET") {
+                              setSetDrawerOpen(true);
+                            } else {
+                              setValue("setChildItems", [], {
+                                shouldDirty: true,
+                              });
+                            }
+                          }}
+                          label="Unit / UOM"
+                          placeholder={
+                            loadingUoms ? "Loading..." : "Select unit"
+                          }
+                          displayField="label"
+                          error={errors.unitId?.message}
+                          searchFields={["label"]}
+                        />
                       )}
                     />
                   </div>
@@ -1188,42 +1214,25 @@ useEffect(() => {
                     onClick={() => setUomDrawerOpen(true)}
                   />
                 </div>
-                {isSetUnit && setItemOptions.length > 0 && (
-  <div className="sm:col-span-2 lg:col-span-3">
-    <Controller
-      control={control}
-      name="setChildItemIds"
-      rules={{
-        validate: (value) =>
-          !isSetUnit || setItemOptions.length === 0 || (value && value.length > 0)
-            ? true
-            : "Please select at least one set item",
-      }}
-      render={({ field: { value, onChange } }) => (
-        <>
-          <label className="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300">
-            Set Items
-          </label>
-          <MultiSelect
-            data={setItemOptions}
-            displayField="name"
-            value={setItemOptions.filter((o) => (value || []).includes(o.id))}
-            onChange={(selected) => onChange(selected.map((s) => s.id))}
-            placeholder={
-              loadingSetItems ? "Loading..." : "Select set items"
-            }
-            searchFields={["name"]}
-          />
-          {errors.setChildItemIds?.message && (
-            <p className="mt-1 text-xs text-red-500">
-              {errors.setChildItemIds.message}
-            </p>
-          )}
-        </>
-      )}
-    />
-  </div>
-)}
+                {isSetUnit && (
+                  <div className="sm:col-span-2 lg:col-span-3">
+                    <div className="flex items-center gap-3">
+                      <Button
+                        type="button"
+                        color="primary"
+                        variant="outlined"
+                        onClick={() => setSetDrawerOpen(true)}
+                      >
+                        Set Items ({(setChildItems || []).length})
+                      </Button>
+                      {errors.setChildItems?.message && (
+                        <p className="text-xs text-red-500">
+                          {errors.setChildItems.message as string}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                )}
                 <Input
                   {...register("thickness", {
                     min: {
@@ -1544,6 +1553,16 @@ useEffect(() => {
           close={() => setSubGroupDrawerOpen(false)}
           subGroup={subGroupDrawerValue}
           onSave={handleSaveSubGroup}
+        />
+        <SetItemsDrawer
+          isOpen={setDrawerOpen}
+          close={() => setSetDrawerOpen(false)}
+          options={setItemOptions}
+          loading={loadingSetItems}
+          value={setChildItems || []}
+          onSave={(rows) =>
+            setValue("setChildItems", rows, { shouldDirty: true })
+          }
         />
       </div>
     </Page>

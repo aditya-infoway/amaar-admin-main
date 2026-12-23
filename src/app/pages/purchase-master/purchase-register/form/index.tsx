@@ -14,7 +14,7 @@ import { Listbox } from "@/components/shared/form/StyledListbox";
 import { Link, useNavigate } from "react-router";
 import { Get, Post, toasterrormsg, toastsuccessmsg } from "@/ApiHelper";
 import { Country, State, City } from "country-state-city";
-
+import SetPurchaseDrawer from "./SetPurchaseDrawer";
 import {
   Dialog,
   DialogPanel,
@@ -319,7 +319,7 @@ function numInWords(amount: number): string {
 function calcItem(item: any): any {
   const taxable =
     (item.qty || 0) * (item.rate || 0) * (1 - (item.discount || 0) / 100);
-  const gstAmt = (taxable * (item.gstPct || 18)) / 100;
+const gstAmt = (taxable * (item.gstPct ?? 18)) / 100;
   return { ...item, taxable, gstAmt, total: taxable + gstAmt };
 }
 
@@ -849,10 +849,12 @@ const mapApiVehicleItem = (item: any): VehicleCatalogItem => ({
 function AddItemSelector({
   itemCatalog,
   onAdd,
+  onSetSelect,
   receivedQty = {},
 }: {
   itemCatalog: VehicleCatalogItem[];
   onAdd: (item: any) => void;
+  onSetSelect: (item: VehicleCatalogItem) => void;
   receivedQty?: Record<string, number>;
 }) {
   const [row, setRow] = useState({ ...EMPTY_ROW });
@@ -933,10 +935,13 @@ function AddItemSelector({
           data={itemCatalog}
           displayField="itemName"
           value={itemCatalog.find((m) => m.itemId === row.itemId) || null}
-          onChange={(selected: any) => {
-            if (selected) fill(selected);
-            else setRow({ ...EMPTY_ROW });
-          }}
+        onChange={(selected: any) => {
+  if (selected?.unit?.trim().toLowerCase() === "set") {
+    setRow({ ...EMPTY_ROW });
+    onSetSelect(selected);
+  } else if (selected) fill(selected);
+  else setRow({ ...EMPTY_ROW });
+}}
           placeholder="Select item"
           searchFields={["itemCode", "itemName"]}
           renderItem={(item: any) => (
@@ -2146,7 +2151,21 @@ export default function VehiclePurchaseBill() {
     });
     clearError("items");
   };
+const [selectedSet, setSelectedSet] = useState<VehicleCatalogItem | null>(null);
 
+const addSetItems = (rows: any[]) => {
+  rows.forEach((r, index) =>
+    addItemFromPreview(
+      calcItem({
+        ...r,
+        id: Date.now() + index,
+        qty: Number(r.qty),
+        rate: Number(r.rate) || 0,
+        discount: Number(r.discount) || 0,
+      }),
+    ),
+  );
+};
   const removeItem = (id: any) =>
     setItems((prev) => prev.filter((i: any) => i.id !== id));
 
@@ -2655,6 +2674,7 @@ export default function VehiclePurchaseBill() {
             </h3>
             <AddItemSelector
               itemCatalog={availableItemCatalog}
+              onSetSelect={setSelectedSet}
               onAdd={addItemFromPreview}
               receivedQty={grrQtyMap}
             />
@@ -3001,6 +3021,12 @@ export default function VehiclePurchaseBill() {
         bankDetails={bankDetails}
         setBankDetails={setBankDetails}
       />
+      <SetPurchaseDrawer
+  setItem={selectedSet}
+  catalog={itemCatalog}
+  onClose={() => setSelectedSet(null)}
+  onSave={addSetItems}
+/>
     </div>
   );
 }
