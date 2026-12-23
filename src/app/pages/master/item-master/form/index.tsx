@@ -1,7 +1,7 @@
 import { ChevronLeftIcon, PlusIcon } from "@heroicons/react/20/solid";
 import { useEffect, useMemo, useState, useRef } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { useNavigate, useParams } from "react-router";
+import { useNavigate, useParams, useSearchParams } from "react-router";
 
 import { Page } from "@/components/shared/Page";
 import { Listbox } from "@/components/shared/form/StyledListbox";
@@ -163,6 +163,9 @@ export default function ItemMasterFormPage() {
 
   const isEdit = Boolean(id);
 ;
+const [searchParams] = useSearchParams();
+const mode = searchParams.get("mode"); // "set" | "normal"
+const isSetItemMode = mode === "set";
   const [categoryOptions, setCategoryOptions] = useState<CategoryOptionItem[]>(
     [],
   );
@@ -192,6 +195,7 @@ export default function ItemMasterFormPage() {
     handleSubmit,
     control,
     setValue,
+      getValues, 
     watch,
     reset,
     clearErrors,
@@ -219,27 +223,35 @@ export default function ItemMasterFormPage() {
   const selectedCategoryId = watch("itemCategoryId");
   const selectedUnitId = watch("unitId");
   const isSetUnit = selectedUnitId === "SET";
+const isSetMode = isSetItemMode || isSetUnit;
   // ---- Item Category — dynamic from Item Category master ----
   // ---- Item Category: dynamic from Item Category master ----
   // ---- Unit / UOM: dynamic from UOM master ----
-  const fetchUoms = async (): Promise<OptionItem[]> => {
-    try {
-      setLoadingUoms(true);
-      const res = await Get("master/uom/list", {}, false); // apni UOM list API
-      const list = res?.data?.data || [];
-      const mapped: OptionItem[] = list.map((u: any) => ({
-        id: String(u.uomId),
-        label: u.uomName,
-      }));
-      setUomOptions([...mapped, { id: "SET", label: "Set" }]); // static Set
-      return mapped;
-    } catch (err) {
-      toasterrormsg("Failed to load units");
-      return [];
-    } finally {
-      setLoadingUoms(false);
-    }
-  };
+const fetchUoms = async (): Promise<OptionItem[]> => {
+  try {
+    setLoadingUoms(true);
+    const res = await Get("master/uom/list", {}, false);
+    const list = res?.data?.data || [];
+    const mapped: OptionItem[] = list.map((u: any) => ({
+      id: String(u.uomId),
+      label: u.uomName,
+    }));
+
+    // Normal mode me "Set" option nahi dikhega
+    const showSetOption =
+      isSetItemMode || (isEdit && getValues("unitId") === "SET");
+
+    setUomOptions(
+      showSetOption ? [...mapped, { id: "SET", label: "Set" }] : mapped,
+    );
+    return mapped;
+  } catch (err) {
+    toasterrormsg("Failed to load units");
+    return [];
+  } finally {
+    setLoadingUoms(false);
+  }
+};
   const fetchSetItems = async () => {
     try {
       setLoadingSetItems(true);
@@ -267,11 +279,19 @@ export default function ItemMasterFormPage() {
     if (isSetUnit) fetchSetItems();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isSetUnit]);
-  useEffect(() => {
-    fetchUoms();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
+useEffect(() => {
+  fetchUoms();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+}, [isSetItemMode]);
+useEffect(() => {
+  if (isEdit && selectedUnitId === "SET") {
+    setUomOptions((prev) =>
+      prev.some((o) => o.id === "SET")
+        ? prev
+        : [...prev, { id: "SET", label: "Set" }],
+    );
+  }
+}, [isEdit, selectedUnitId]);
   // Drawer se naya UOM save hone par: create -> list refresh -> auto select
   const handleSaveUom = async (uom: Uom) => {
     try {
@@ -640,7 +660,12 @@ export default function ItemMasterFormPage() {
       (g) => g.itemCategoryId === selectedCategoryId,
     );
   }, [allGroupOptions, selectedCategoryId]);
-
+useEffect(() => {
+  if (isSetItemMode && !isEdit) {
+    setValue("unitId", "SET", { shouldValidate: true });
+  }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+}, [isSetItemMode, isEdit]);
   // ---- Edit mode: existing item load karo ----
   useEffect(() => {
     if (isEdit && id) {
@@ -886,8 +911,8 @@ export default function ItemMasterFormPage() {
       }
       const payload = {
         ...formData,
-        unitId: data.unitId === "SET" ? null : Number(data.unitId),
-        unit: data.unitId === "SET" ? "Set" : undefined,
+    unitId: data.unitId === "SET" ? "SET" : Number(data.unitId),
+unit: data.unitId === "SET" ? "Set" : undefined,
         itemCategoryId: Number(data.itemCategoryId),
         groupId: Number(selectedGroup?.groupId),
         subGroupId: selectedGroup?.subGroupId
@@ -1214,25 +1239,27 @@ export default function ItemMasterFormPage() {
                     onClick={() => setUomDrawerOpen(true)}
                   />
                 </div>
-                {isSetUnit && (
-                  <div className="sm:col-span-2 lg:col-span-3">
-                    <div className="flex items-center gap-3">
-                      <Button
-                        type="button"
-                        color="primary"
-                        variant="outlined"
-                        onClick={() => setSetDrawerOpen(true)}
-                      >
-                        Set Items ({(setChildItems || []).length})
-                      </Button>
-                      {errors.setChildItems?.message && (
-                        <p className="text-xs text-red-500">
-                          {errors.setChildItems.message as string}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                )}
+           {isSetMode && (
+  <div className="sm:col-span-2 lg:col-span-3">
+    <div className="flex items-center gap-3">
+      <Button
+        type="button"
+        color="primary"
+        variant="outlined"
+        onClick={() => setSetDrawerOpen(true)}
+      >
+        Set Items ({(setChildItems || []).length})
+      </Button>
+      {errors.setChildItems?.message && (
+        <p className="text-xs text-red-500">
+          {errors.setChildItems.message as string}
+        </p>
+      )}
+    </div>
+  </div>
+)}
+{!isSetMode && (
+  <>
                 <Input
                   {...register("thickness", {
                     min: {
@@ -1287,9 +1314,12 @@ export default function ItemMasterFormPage() {
                   placeholder="Enter weight "
                   error={errors.weight?.message}
                 />
+                  </>
+)}
               </div>
             </section>
-
+{!isSetMode && (
+  <>
             <section>
               <h3 className="dark:text-dark-100 mb-4 text-lg font-medium text-gray-800">
                 Tax & Stock
@@ -1389,7 +1419,8 @@ export default function ItemMasterFormPage() {
                 error={errors.stockValue?.message}
               />
             </div>
-
+  </>
+)}
             {/* <section>
               <h3 className="dark:text-dark-100 mb-4 text-lg font-medium text-gray-800">
                 Pricing

@@ -20,10 +20,11 @@ import { MasterTable } from "./shared/MasterTable";
 import { MasterToolbar } from "./shared/MasterToolbar";
 import { columns, exportColumns } from "./columns";
 import { ItemMaster, mapApiItemMasterToItemMaster } from "./data";
-import { Upload, Download, X } from "lucide-react";
+import { Upload, Download, X, Boxes, Layers } from "lucide-react";
 import { downloadItemImportTemplate } from "./shared/itemImportTemplate";
 import { createPortal } from "react-dom";
 import { uomOptions, taxSlabOptions } from "../shared/constants";
+import clsx from "clsx";
 
 // Excel ke text ko dropdown option se match karo (id ya label, case/space ignore)
 const normalizeOption = (v: unknown) =>
@@ -44,10 +45,14 @@ const resolveOption = (
     ) || null
   );
 };
+
 export default function ItemMasterListPage() {
   const navigate = useNavigate();
   const [data, setData] = useState<ItemMaster[]>([]);
   const [loading, setLoading] = useState(true);
+
+  // 👇 Tab state: Normal Item / Set Item
+  const [activeTab, setActiveTab] = useState<"normal" | "set">("normal");
 
   const [globalFilter, setGlobalFilter] = useState("");
   const [sorting, setSorting] = useState<SortingState>([]);
@@ -76,6 +81,7 @@ export default function ItemMasterListPage() {
     setImportFile(null);
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
+
   const handleDownloadTemplate = async () => {
     try {
       const response = await Get("master/itemmaster/template-lists", {}, false);
@@ -92,7 +98,8 @@ export default function ItemMasterListPage() {
       toasterrormsg("Could not download the template.");
     }
   };
-    const handleImportExcel = async () => {
+
+  const handleImportExcel = async () => {
     if (!importFile) return toasterrormsg("Please select a file first.");
     const file = importFile;
     setImporting(true);
@@ -118,14 +125,12 @@ export default function ItemMasterListPage() {
         "Stock Value": "stockValue",
       } as const;
 
-      // 1. Import raw data
       const rawData = await importFromExcel<any>(file, columnMapping);
 
-      // 2. Sanitize data + Unit / Tax Slab ko dropdown ke id me badlo
       const rowErrors: string[] = [];
 
       const sanitizedData = rawData.map((item: any, index: number) => {
-        const rowNum = index + 2; // Excel me header row 1 hai
+        const rowNum = index + 2;
         const unitOption = resolveOption(uomOptions, item.unit);
         const taxOption = resolveOption(taxSlabOptions, item.taxSlab);
 
@@ -158,7 +163,6 @@ export default function ItemMasterListPage() {
         return;
       }
 
-      // ===== companyId localStorage se, createdType default "Super Admin" =====
       const companyId = localStorage.getItem("companyId") || "";
 
       const response = await Post(
@@ -216,17 +220,32 @@ export default function ItemMasterListPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // 👇 Tab ke hisab se data filter (Normal vs Set Item)
+  // NOTE: Agar aapke data me set item pehchanne ke liye koi field hai (e.g. isSetItem / itemType / categoryName === "Set"),
+  // to yahan us condition ko adjust kar lein. Niche default logic diya hai.
   const filteredData = useMemo(() => {
-    return data.filter((item) => {
-      if (
-        filterCode &&
-        !item.itemCode.toLowerCase().includes(filterCode.toLowerCase())
-      )
-        return false;
-      if (filterCategory && item.categoryName !== filterCategory) return false;
-      return true;
-    });
-  }, [data, filterCode, filterCategory]);
+  return data.filter((item: any) => {
+    // Set item detect: backend flag, ya unit "Set"/"SET", ya unitId null with unit set
+    const unitText = String(item.unit || item.unitId || "").trim().toLowerCase();
+    const isSetItem =
+      item.isSetItem === true ||
+      item.itemType === "set" ||
+      item.itemType === "Set" ||
+      unitText === "set";
+
+    if (activeTab === "set" && !isSetItem) return false;
+    if (activeTab === "normal" && isSetItem) return false;
+
+    // Existing filters
+    if (
+      filterCode &&
+      !item.itemCode.toLowerCase().includes(filterCode.toLowerCase())
+    )
+      return false;
+    if (filterCategory && item.categoryName !== filterCategory) return false;
+    return true;
+  });
+}, [data, filterCode, filterCategory, activeTab]);
 
   const handleDeleteOne = async (row: ItemMaster) => {
     try {
@@ -246,7 +265,7 @@ export default function ItemMasterListPage() {
     }
   };
 
-    const handleDeleteMany = async (rows: { original: ItemMaster }[]) => {
+  const handleDeleteMany = async (rows: { original: ItemMaster }[]) => {
     try {
       await Promise.all(
         rows.map((r) =>
@@ -273,8 +292,8 @@ export default function ItemMasterListPage() {
     enableRowSelection: true,
     getRowId: (row) => row.id,
     meta: {
-      openEditDrawer: (row: ItemMaster) =>
-        navigate(`/master/item-master/edit/${row.id}`),
+   openEditDrawer: (row: ItemMaster) =>
+  navigate(`/master/item-master/edit/${row.id}`),
       deleteRow: (row) => handleDeleteOne(row.original),
       deleteRows: (rows) => handleDeleteMany(rows),
     },
@@ -299,7 +318,13 @@ export default function ItemMasterListPage() {
           table={table}
           showFilters={showFilters}
           onToggleFilters={() => setShowFilters((v) => !v)}
-          onCreate={() => navigate("/master/item-master/create")}
+        onCreate={() =>
+  navigate(
+    activeTab === "set"
+      ? "/master/item-master/create?mode=set"
+      : "/master/item-master/create?mode=normal",
+  )
+}
           importButton={
             <Button
               variant="outlined"
@@ -355,63 +380,105 @@ export default function ItemMasterListPage() {
           }}
         />
 
+        {/* 👇 Always visible tabs – Normal Item / Set Item (BOM page jaisa) */}
+        <div className="dark:border-dark-500 mt-4 mb-4 flex cursor-pointer items-center gap-6 border-b border-gray-200 px-(--margin-x)">
+          {/* Normal Item Tab */}
+          <button
+            type="button"
+            onClick={() => setActiveTab("normal")}
+            className={clsx(
+              "relative flex cursor-pointer items-center gap-2 pb-3 text-sm font-medium transition-colors",
+              activeTab === "normal"
+                ? "text-primary-600 dark:text-primary-400"
+                : "dark:text-dark-300 dark:hover:text-dark-100 text-gray-500 hover:text-gray-700",
+            )}
+          >
+            <Boxes className="size-4" />
+            <span>Normal Item</span>
+            {activeTab === "normal" && (
+              <span className="bg-primary-600 dark:bg-primary-400 absolute right-0 bottom-0 left-0 h-0.5 rounded-full" />
+            )}
+          </button>
+
+          {/* Set Item Tab */}
+          <button
+            type="button"
+            onClick={() => setActiveTab("set")}
+            className={clsx(
+              "relative flex cursor-pointer items-center gap-2 pb-3 text-sm font-medium transition-colors",
+              activeTab === "set"
+                ? "text-primary-600 dark:text-primary-400"
+                : "dark:text-dark-300 dark:hover:text-dark-100 text-gray-500 hover:text-gray-700",
+            )}
+          >
+            <Layers className="size-4" />
+            <span>Set Item</span>
+            {activeTab === "set" && (
+              <span className="bg-primary-600 dark:bg-primary-400 absolute right-0 bottom-0 left-0 h-0.5 rounded-full" />
+            )}
+          </button>
+        </div>
+
         <MasterTable
           table={table}
           columnCount={columns.length}
           emptyMessage={
             loading
               ? "Loading items..."
-              : "No items found. Click Create Item to add one."
+              : activeTab === "normal"
+                ? "No normal items found. Click Create Item to add one."
+                : "No set items found. Click Create Item to add one."
           }
           bordered
         />
       </div>
-  {importOpen &&
-  createPortal(
-    <div className="fixed inset-0 z-[9999] flex items-start justify-center overflow-y-auto bg-black/50 px-4 pt-10">
-      <div className="dark:bg-dark-700 w-full max-w-2xl rounded-lg bg-white shadow-xl">
-        <div className="dark:border-dark-500 flex items-center justify-between border-b border-gray-200 px-6 py-4">
-          <h3 className="text-lg font-semibold">Import Items</h3>
-          <button type="button" onClick={closeImportModal}>
-            <X className="size-5" />
-          </button>
-        </div>
 
-        <div className="space-y-5 p-6">
-          <button
-            type="button"
-       onClick={handleDownloadTemplate}
-            className="text-primary-600 flex cursor-pointer items-center gap-2 text-sm"
-          >
-            <Download className="size-4" /> Download sample template
-          </button>
+      {importOpen &&
+        createPortal(
+          <div className="fixed inset-0 z-[9999] flex items-start justify-center overflow-y-auto bg-black/50 px-4 pt-10">
+            <div className="dark:bg-dark-700 w-full max-w-2xl rounded-lg bg-white shadow-xl">
+              <div className="dark:border-dark-500 flex items-center justify-between border-b border-gray-200 px-6 py-4">
+                <h3 className="text-lg font-semibold">Import Items</h3>
+                <button type="button" onClick={closeImportModal}>
+                  <X className="size-5" />
+                </button>
+              </div>
 
-          <div
-            onClick={() => fileInputRef.current?.click()}
-            className="dark:border-dark-400 flex min-h-50 cursor-pointer flex-col items-center justify-center gap-3 rounded-md border-2 border-dashed border-gray-300 p-10 text-sm"
-          >
-            <Upload className="size-6" />
-            <span className="text-sm">
-              {importFile ? importFile.name : "Select an Excel / CSV file"}
-            </span>
-          </div>
-        </div>
+              <div className="space-y-5 p-6">
+                <button
+                  type="button"
+                  onClick={handleDownloadTemplate}
+                  className="text-primary-600 flex cursor-pointer items-center gap-2 text-sm"
+                >
+                  <Download className="size-4" /> Download sample template
+                </button>
 
-        <div className="dark:border-dark-500 flex justify-end gap-2 border-t border-gray-200 px-6 py-4">
-          <Button variant="outlined" onClick={closeImportModal}>
-            Close
-          </Button>
-          <Button
-            onClick={handleImportExcel}
-            disabled={!importFile || importing}
-          >
-            {importing ? "Importing..." : "Import"}
-          </Button>
-        </div>
-      </div>
-    </div>,
-    document.body,
-  )}
+                <div
+                  onClick={() => fileInputRef.current?.click()}
+                  className="dark:border-dark-400 flex min-h-50 cursor-pointer flex-col items-center justify-center gap-3 rounded-md border-2 border-dashed border-gray-300 p-10 text-sm"
+                >
+                  <Upload className="size-6" />
+                  <span className="text-sm">
+                    {importFile ? importFile.name : "Select an Excel / CSV file"}
+                  </span>
+                </div>
+              </div>
+
+              <div className="dark:border-dark-500 flex justify-end gap-2 border-t border-gray-200 px-6 py-4">
+                <Button variant="outlined" onClick={closeImportModal}>
+                  Close
+                </Button>
+                <Button
+                  onClick={handleImportExcel}
+                  disabled={!importFile || importing}
+                >
+                  {importing ? "Importing..." : "Import"}
+                </Button>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
     </Page>
   );
 }

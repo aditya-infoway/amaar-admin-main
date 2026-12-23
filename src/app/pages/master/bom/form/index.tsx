@@ -30,7 +30,7 @@ import { Get, Post, Put, toastsuccessmsg, toasterrormsg } from "@/ApiHelper";
 import { statusOptions } from "../../shared/constants";
 import { useUnsavedChanges } from "@/app/contexts/unsavedChanges/context";
 import { Combobox } from "@/components/shared/form/StyledCombobox";
-
+import SetChildrenDrawer from "./SetChildrenDrawer";
 // Import Dialog components (drawer + centered confirmation popup)
 import {
   Dialog,
@@ -982,6 +982,12 @@ export default function BOMFormPage() {
     BOMItem[] | null
   >(null);
   const [isItemDrawerOpen, setIsItemDrawerOpen] = useState(false);
+    const [setParent, setSetParent] = useState<{
+    nodeId: string;
+    itemId: string;
+    itemName: string;
+    existingCodes: string[];
+  } | null>(null);
   const [drawerTarget, setDrawerTarget] = useState<"parent" | "child">(
     "parent",
   );
@@ -1224,7 +1230,62 @@ const fetchAvailableItems = async (): Promise<AvailableItem[]> => {
   };
 
   const handleCollapseAll = () => setExpandedNodes({});
+  // Node Set item ho to drawer kholo
+  const openSetDrawer = (node: BOMItem) => {
+    const master = findAvailableByCode(node.itemCode);
+    if (master?.unit.trim().toLowerCase() !== "set") return;
 
+    setSetParent({
+      nodeId: node.id,
+      itemId: master.id,
+      itemName: master.itemName,
+      existingCodes: node.children.map((c) => c.itemCode),
+    });
+  };
+
+  const addSetChildren = (rows: any[]) => {
+    if (!setParent) return;
+    const parentId = setParent.nodeId;
+
+    // circular reference wale items skip
+    const ancestors = (findPathToNode(bomItems, parentId) || []).map((a) =>
+      a.itemCode.toLowerCase(),
+    );
+    const valid = rows.filter(
+      (r) => !ancestors.includes(String(r.itemCode).toLowerCase()),
+    );
+    if (valid.length === 0) {
+      toasterrormsg("These items cannot be added under this parent.");
+      return;
+    }
+
+    let serial = findNodeById(bomItems, parentId)?.children.length ?? 0;
+    let updated = bomItems;
+
+    valid.forEach((r) => {
+      updated = insertItem(updated, parentId, {
+        id: Date.now().toString() + Math.random().toString(36).slice(2, 6),
+        refItemId: String(r.itemId),
+        itemCode: r.itemCode,
+        itemName: r.itemName,
+        quantity: String(r.qty),
+        unit: r.unit || "NOS",
+        source: "child",
+        serialNo: String(++serial),
+        status: bomStatus,
+        thickness: r.thickness ? String(r.thickness) : "",
+        length: r.length ? String(r.length) : "",
+        width: r.width ? String(r.width) : "",
+        weight: r.weight ? r.weight.toFixed(3) : "",
+        children: [],
+      });
+    });
+
+    setBomItems(updated);
+    setIsBOMDirty(true);
+    setExpandedNodes((prev) => ({ ...prev, [parentId]: true }));
+    toastsuccessmsg(`${valid.length} set item(s) added.`);
+  };
   const handlePickNode = (item: BOMItem) => {
     isLoadingFieldsRef.current = true;
 
@@ -1232,7 +1293,7 @@ const fetchAvailableItems = async (): Promise<AvailableItem[]> => {
     setParentCode(item.itemCode);
     setChildCode("");
     resetEntryFields();
-
+    // openSetDrawer(item);
     setExpandedNodes((prev) => ({
       ...prev,
       [item.id]: true,
@@ -1619,6 +1680,7 @@ const fetchAvailableItems = async (): Promise<AvailableItem[]> => {
       setIsBOMDirty(true);
       resetEntryFields();
       toastsuccessmsg(`Root item added with Serial# ${rootSerial}.`);
+            openSetDrawer(rootItem);
       return;
     }
 
@@ -2747,6 +2809,12 @@ const fetchAvailableItems = async (): Promise<AvailableItem[]> => {
         isOpen={isItemDrawerOpen}
         close={() => setIsItemDrawerOpen(false)}
         onCreated={handleItemCreated}
+      />
+            <SetChildrenDrawer
+        parentItem={setParent}
+        existingCodes={setParent?.existingCodes}
+        onClose={() => setSetParent(null)}
+        onSave={addSetChildren}
       />
     </Page>
   );
