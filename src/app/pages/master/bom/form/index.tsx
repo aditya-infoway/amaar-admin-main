@@ -77,6 +77,8 @@ interface AvailableItem {
   itemCode: string;
   itemName: string;
   unit: string;
+    unitId: string;     
+  itemType: string; 
   type: string;
   status: string;
   balanceQty: string;
@@ -1028,6 +1030,8 @@ const fetchAvailableItems = async (): Promise<AvailableItem[]> => {
         itemCode: item.itemCode || "",
         itemName: item.itemName || "",
         unit: item.unit || "NOS",
+          unitId: item.unitId != null ? String(item.unitId) : "",  
+  itemType: String(item.itemType || "normal").toLowerCase(),
         type: item.categoryName || "-", // asli category, hardcode nahi
         status: item.status || "Active",
         balanceQty: "0",
@@ -1209,7 +1213,9 @@ const fetchAvailableItems = async (): Promise<AvailableItem[]> => {
     availableItems.find(
       (i) => i.itemCode.toLowerCase() === code.trim().toLowerCase(),
     );
-
+// Static Set item (combo) — itemType "set" (unitId -1 ya null dono chalenge)
+const isStaticSetMaster = (m?: AvailableItem) =>
+  !!m && String(m.itemType || "").toLowerCase() === "set";
   const parentMasterMatch = useMemo(
     () => (parentCode.trim() ? findAvailableByCode(parentCode) : undefined),
     [availableItems, parentCode],
@@ -1231,61 +1237,76 @@ const fetchAvailableItems = async (): Promise<AvailableItem[]> => {
 
   const handleCollapseAll = () => setExpandedNodes({});
   // Node Set item ho to drawer kholo
-  const openSetDrawer = (node: BOMItem) => {
-    const master = findAvailableByCode(node.itemCode);
-    if (master?.unit.trim().toLowerCase() !== "set") return;
+const openSetDrawer = (node: BOMItem) => {
+  const master = findAvailableByCode(node.itemCode);
+  if (!master) return;
 
-    setSetParent({
-      nodeId: node.id,
-      itemId: master.id,
-      itemName: master.itemName,
-      existingCodes: node.children.map((c) => c.itemCode),
+  // Sirf static set item par drawer khule
+  if (!isStaticSetMaster(master)) return;
+
+  setSetParent({
+    nodeId: node.id,
+    itemId: master.id,
+    itemName: master.itemName,
+    existingCodes: node.children.map((c) => c.itemCode),
+  });
+};
+
+const addSetChildren = (rows: any[]) => {
+  if (!setParent) return;
+  const parentId = setParent.nodeId;
+
+  // circular reference wale items skip (self/ancestor)
+  const ancestors = (findPathToNode(bomItems, parentId) || []).map((a) =>
+    a.itemCode.toLowerCase(),
+  );
+
+  // 👇 existing children of this parent (duplicate sibling check)
+  const parentNode = findNodeById(bomItems, parentId);
+  const existingChildCodes = new Set(
+    (parentNode?.children || []).map((c) => c.itemCode.toLowerCase()),
+  );
+
+  const valid = rows.filter((r) => {
+    const code = String(r.itemCode || "").toLowerCase();
+    if (ancestors.includes(code)) return false;       // self/ancestor
+    if (existingChildCodes.has(code)) return false;   // duplicate sibling
+    return true;
+  });
+
+  if (valid.length === 0) {
+    toasterrormsg("These items are already added under this parent.");
+    return;
+  }
+
+  let serial = parentNode?.children.length ?? 0;
+  let updated = bomItems;
+
+  valid.forEach((r) => {
+    updated = insertItem(updated, parentId, {
+      id: Date.now().toString() + Math.random().toString(36).slice(2, 6),
+      refItemId: String(r.itemId),
+      itemCode: r.itemCode,
+      itemName: r.itemName,
+      quantity: String(r.qty),
+      unit: r.unit || "NOS",
+      source: "child",
+      serialNo: String(++serial),
+      status: bomStatus,
+      thickness: r.thickness ? String(r.thickness) : "",
+      length: r.length ? String(r.length) : "",
+      width: r.width ? String(r.width) : "",
+      weight: r.weight ? Number(r.weight).toFixed(3) : "",
+      children: [],
     });
-  };
+  });
 
-  const addSetChildren = (rows: any[]) => {
-    if (!setParent) return;
-    const parentId = setParent.nodeId;
-
-    // circular reference wale items skip
-    const ancestors = (findPathToNode(bomItems, parentId) || []).map((a) =>
-      a.itemCode.toLowerCase(),
-    );
-    const valid = rows.filter(
-      (r) => !ancestors.includes(String(r.itemCode).toLowerCase()),
-    );
-    if (valid.length === 0) {
-      toasterrormsg("These items cannot be added under this parent.");
-      return;
-    }
-
-    let serial = findNodeById(bomItems, parentId)?.children.length ?? 0;
-    let updated = bomItems;
-
-    valid.forEach((r) => {
-      updated = insertItem(updated, parentId, {
-        id: Date.now().toString() + Math.random().toString(36).slice(2, 6),
-        refItemId: String(r.itemId),
-        itemCode: r.itemCode,
-        itemName: r.itemName,
-        quantity: String(r.qty),
-        unit: r.unit || "NOS",
-        source: "child",
-        serialNo: String(++serial),
-        status: bomStatus,
-        thickness: r.thickness ? String(r.thickness) : "",
-        length: r.length ? String(r.length) : "",
-        width: r.width ? String(r.width) : "",
-        weight: r.weight ? r.weight.toFixed(3) : "",
-        children: [],
-      });
-    });
-
-    setBomItems(updated);
-    setIsBOMDirty(true);
-    setExpandedNodes((prev) => ({ ...prev, [parentId]: true }));
-    toastsuccessmsg(`${valid.length} set item(s) added.`);
-  };
+  setBomItems(updated);
+  setIsBOMDirty(true);
+  setExpandedNodes((prev) => ({ ...prev, [parentId]: true }));
+  setSetParent(null);
+  toastsuccessmsg(`${valid.length} set item(s) added.`);
+};
   const handlePickNode = (item: BOMItem) => {
     isLoadingFieldsRef.current = true;
 
@@ -1293,7 +1314,7 @@ const fetchAvailableItems = async (): Promise<AvailableItem[]> => {
     setParentCode(item.itemCode);
     setChildCode("");
     resetEntryFields();
-    // openSetDrawer(item);
+
     setExpandedNodes((prev) => ({
       ...prev,
       [item.id]: true,
@@ -1656,33 +1677,41 @@ const fetchAvailableItems = async (): Promise<AvailableItem[]> => {
 
   const handleAddToTree = () => {
     // FIRST ROOT ITEM
-    if (!hasBOMItems) {
-      if (!parentCode.trim()) {
-        toasterrormsg("Please enter an item code.");
-        return;
-      }
+   if (!hasBOMItems) {
+  if (!parentCode.trim()) {
+    toasterrormsg("Please enter an item code.");
+    return;
+  }
 
-      const rootItem = buildItem(parentCode);
+  const rootCandidate = findAvailableByCode(parentCode);
+  if (!rootCandidate) {
+    toasterrormsg(
+      `Item code "${parentCode}" not found in Item Master. Please enter a valid, existing item code.`,
+    );
+    return;
+  }
 
-      if (!rootItem) {
-        toasterrormsg(
-          `Item code "${parentCode}" not found in Item Master. Please enter a valid, existing item code.`,
-        );
-        return;
-      }
+  // 👇 Static Set item root nahi ban sakta
+  if (isStaticSetMaster(rootCandidate)) {
+    toasterrormsg("Static Set items cannot be added as Parent / Root in BOM.");
+    return;
+  }
 
-      const rootSerial = getNextSerialNo(null);
-      rootItem.serialNo = rootSerial;
+  const rootItem = buildItem(parentCode);
+  if (!rootItem) return;
 
-      setBomItems([rootItem]);
-      setSelectedParentId(rootItem.id);
-      setParentCode(rootItem.itemCode);
-      setIsBOMDirty(true);
-      resetEntryFields();
-      toastsuccessmsg(`Root item added with Serial# ${rootSerial}.`);
-            openSetDrawer(rootItem);
-      return;
-    }
+  const rootSerial = getNextSerialNo(null);
+  rootItem.serialNo = rootSerial;
+
+  setBomItems([rootItem]);
+  setSelectedParentId(rootItem.id);
+  setParentCode(rootItem.itemCode);
+  setIsBOMDirty(true);
+  resetEntryFields();
+  toastsuccessmsg(`Root item added with Serial# ${rootSerial}.`);
+  // ❌ No openSetDrawer here — root par drawer nahi khulega
+  return;
+}
 
     // CHILD ITEM
     if (!childCode.trim()) {
@@ -1715,54 +1744,72 @@ const fetchAvailableItems = async (): Promise<AvailableItem[]> => {
     }
 
     // NORMAL MODE
-    const newItem = buildItem(childCode);
+   // NORMAL MODE
+const childCandidate = findAvailableByCode(childCode);
+if (!childCandidate) {
+  toasterrormsg(
+    `Item code "${childCode}" not found in Item Master. Please enter a valid, existing item code.`,
+  );
+  return;
+}
 
-    if (!newItem) {
-      toasterrormsg(
-        `Item code "${childCode}" not found in Item Master. Please enter a valid, existing item code.`,
-      );
-      return;
-    }
+// 👇 Static Set item Child me direct add nahi hoga — Set Children drawer khulega
+if (isStaticSetMaster(childCandidate)) {
+  // ❌ FAN ko insert nahi karna — sirf drawer kholna hai
+  setSetParent({
+    nodeId: selectedParentId as string, // 👈 Parent (WOOD) ke under children aayenge
+    itemId: childCandidate.id,
+    itemName: childCandidate.itemName,
+    existingCodes: [],
+  });
 
-    // const parentNode = findNodeById(bomItems, selectedParentId);
-    // const isDuplicateSibling = parentNode?.children.some(
-    //   (child) =>
-    //     child.itemCode.toLowerCase() === newItem.itemCode.toLowerCase(),
-    // );
+  setChildCode("");
+  resetEntryFields();
+  return;
+}
 
-    // if (isDuplicateSibling) {
-    //   toasterrormsg(
-    //     `"${newItem.itemCode}" is already added under this parent.`,
-    //   );
-    //   return;
-    // }
+// Normal item (dynamic Set UOM ya PCS) → normal add, drawer nahi
+const newItem = buildItem(childCode);
+if (!newItem) return;
+const parentNode = findNodeById(bomItems, selectedParentId);
+const isDuplicateSibling = parentNode?.children.some(
+  (child) =>
+    child.itemCode.toLowerCase() === newItem.itemCode.toLowerCase(),
+);
 
-    const ancestorChain = findPathToNode(bomItems, selectedParentId) || [];
-    const createsCycle = ancestorChain.some(
-      (ancestor) =>
-        ancestor.itemCode.toLowerCase() === newItem.itemCode.toLowerCase(),
-    );
+if (isDuplicateSibling) {
+  toasterrormsg(
+    `"${newItem.itemCode}" is already added under this parent.`,
+  );
+  return;
+}
+const ancestorChain = findPathToNode(bomItems, selectedParentId) || [];
+const createsCycle = ancestorChain.some(
+  (ancestor) =>
+    ancestor.itemCode.toLowerCase() === newItem.itemCode.toLowerCase(),
+);
 
-    if (createsCycle) {
-      toasterrormsg(
-        `Cannot add "${newItem.itemCode}" here — it is already a parent of this item further up the tree, which would create a circular reference.`,
-      );
-      return;
-    }
+if (createsCycle) {
+  toasterrormsg(
+    `Cannot add "${newItem.itemCode}" here — it is already a parent of this item further up the tree, which would create a circular reference.`,
+  );
+  return;
+}
 
-    const newSerialNo = getNextSerialNo(selectedParentId);
-    newItem.serialNo = newSerialNo;
+const newSerialNo = getNextSerialNo(selectedParentId);
+newItem.serialNo = newSerialNo;
 
-    setBomItems((prev) => insertItem(prev, selectedParentId, newItem));
-    setIsBOMDirty(true);
-    setExpandedNodes((prev) => ({
-      ...prev,
-      [selectedParentId]: true,
-    }));
+setBomItems((prev) => insertItem(prev, selectedParentId, newItem));
+setIsBOMDirty(true);
+setExpandedNodes((prev) => ({
+  ...prev,
+  [selectedParentId]: true,
+}));
 
-    setChildCode("");
-    resetEntryFields();
-    toastsuccessmsg(`Child item added with Serial# ${newSerialNo}.`);
+setChildCode("");
+resetEntryFields();
+toastsuccessmsg(`Child item added with Serial# ${newSerialNo}.`);
+// ❌ No openSetDrawer here — normal/dynamic Set UOM par drawer nahi
   };
 
   // Opens the centered read-only confirmation popup before saving

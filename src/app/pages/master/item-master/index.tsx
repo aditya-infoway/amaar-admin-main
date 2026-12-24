@@ -223,20 +223,15 @@ export default function ItemMasterListPage() {
   // 👇 Tab ke hisab se data filter (Normal vs Set Item)
   // NOTE: Agar aapke data me set item pehchanne ke liye koi field hai (e.g. isSetItem / itemType / categoryName === "Set"),
   // to yahan us condition ko adjust kar lein. Niche default logic diya hai.
-  const filteredData = useMemo(() => {
+const filteredData = useMemo(() => {
   return data.filter((item: any) => {
-    // Set item detect: backend flag, ya unit "Set"/"SET", ya unitId null with unit set
-    const unitText = String(item.unit || item.unitId || "").trim().toLowerCase();
-    const isSetItem =
-      item.isSetItem === true ||
-      item.itemType === "set" ||
-      item.itemType === "Set" ||
-      unitText === "set";
+    // Set item sirf static unitId (-1) se decide hoga
+  const isSetItem =
+  item.isSetItem === true || Number(item.unitId) === -1;
 
     if (activeTab === "set" && !isSetItem) return false;
     if (activeTab === "normal" && isSetItem) return false;
 
-    // Existing filters
     if (
       filterCode &&
       !item.itemCode.toLowerCase().includes(filterCode.toLowerCase())

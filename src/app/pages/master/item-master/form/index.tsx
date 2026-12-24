@@ -23,6 +23,10 @@ import { SubGroupDrawer } from "../sub-group/SubgroupDrawer.tsx"; // path/file n
 import type { SubGroup } from "../sub-group/data";
 import { MultiSelect } from "@/components/shared/form/MultiSelect";
 import { SetItemsDrawer, type SetChildRow } from "./SetItemsDrawer";
+
+
+const STATIC_SET_UNIT_ID = "-1";
+const STATIC_SET_UNIT_LABEL = "Set";
 interface ItemMasterFormValues {
   itemCode: string;
   itemName: string;
@@ -189,6 +193,7 @@ const isSetItemMode = mode === "set";
   const [setItemOptions, setSetItemOptions] = useState<
     { id: string; name: string }[]
   >([]);
+  const [editSetMode, setEditSetMode] = useState(false);
   const [loadingSetItems, setLoadingSetItems] = useState(false);
   const {
     register,
@@ -221,9 +226,14 @@ const isSetItemMode = mode === "set";
   const stockMapping = watch("stockMapping");
   // const barcodeType = watch("barcodeType");
   const selectedCategoryId = watch("itemCategoryId");
-  const selectedUnitId = watch("unitId");
-  const isSetUnit = selectedUnitId === "SET";
-const isSetMode = isSetItemMode || isSetUnit;
+  // const selectedUnitId = watch("unitId");
+const isSetMode = isSetItemMode || editSetMode;
+
+
+
+const unitOptions = isSetMode
+  ? [{ id: STATIC_SET_UNIT_ID, label: STATIC_SET_UNIT_LABEL }]
+  : uomOptions;
   // ---- Item Category — dynamic from Item Category master ----
   // ---- Item Category: dynamic from Item Category master ----
   // ---- Unit / UOM: dynamic from UOM master ----
@@ -238,12 +248,7 @@ const fetchUoms = async (): Promise<OptionItem[]> => {
     }));
 
     // Normal mode me "Set" option nahi dikhega
-    const showSetOption =
-      isSetItemMode || (isEdit && getValues("unitId") === "SET");
-
-    setUomOptions(
-      showSetOption ? [...mapped, { id: "SET", label: "Set" }] : mapped,
-    );
+ setUomOptions(mapped);
     return mapped;
   } catch (err) {
     toasterrormsg("Failed to load units");
@@ -252,46 +257,44 @@ const fetchUoms = async (): Promise<OptionItem[]> => {
     setLoadingUoms(false);
   }
 };
-  const fetchSetItems = async () => {
-    try {
-      setLoadingSetItems(true);
-      const excludeParam = isEdit && id ? `?excludeItemId=${id}` : "";
-      const res = await Get(
-        `master/itemmaster/set-items${excludeParam}`,
-        {},
-        false,
-      );
-      const list = res?.data?.data || [];
-      setSetItemOptions(
-        list.map((i: any) => ({
+const fetchSetItems = async () => {
+  try {
+    setLoadingSetItems(true);
+    const excludeParam = isEdit && id ? `?excludeItemId=${id}` : "";
+    const res = await Get(`master/itemmaster/set-items${excludeParam}`, {}, false);
+    const list = res?.data?.data || [];
+    setSetItemOptions(
+      list
+        .filter((i: any) => String(i.itemType || "normal").toLowerCase() !== "set")
+        .map((i: any) => ({
           id: String(i.itemId),
           name: `${i.itemCode} - ${i.itemName}`,
         })),
-      );
-    } catch (err) {
-      toasterrormsg("Failed to load set items");
-    } finally {
-      setLoadingSetItems(false);
-    }
-  };
+    );
+  } catch (err) {
+    toasterrormsg("Failed to load set items");
+  } finally {
+    setLoadingSetItems(false);
+  }
+};
 
-  useEffect(() => {
-    if (isSetUnit) fetchSetItems();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isSetUnit]);
+useEffect(() => {
+  if (isSetMode) fetchSetItems();
+}, [isSetMode]);
+
 useEffect(() => {
   fetchUoms();
   // eslint-disable-next-line react-hooks/exhaustive-deps
-}, [isSetItemMode]);
-useEffect(() => {
-  if (isEdit && selectedUnitId === "SET") {
-    setUomOptions((prev) =>
-      prev.some((o) => o.id === "SET")
-        ? prev
-        : [...prev, { id: "SET", label: "Set" }],
-    );
-  }
-}, [isEdit, selectedUnitId]);
+}, []);
+// useEffect(() => {
+//   if (isEdit && selectedUnitId === "SET") {
+//     setUomOptions((prev) =>
+//       prev.some((o) => o.id === "SET")
+//         ? prev
+//         : [...prev, { id: "SET", label: "Set" }],
+//     );
+//   }
+// }, [isEdit, selectedUnitId]);
   // Drawer se naya UOM save hone par: create -> list refresh -> auto select
   const handleSaveUom = async (uom: Uom) => {
     try {
@@ -660,12 +663,12 @@ useEffect(() => {
       (g) => g.itemCategoryId === selectedCategoryId,
     );
   }, [allGroupOptions, selectedCategoryId]);
-useEffect(() => {
-  if (isSetItemMode && !isEdit) {
-    setValue("unitId", "SET", { shouldValidate: true });
-  }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-}, [isSetItemMode, isEdit]);
+// useEffect(() => {
+//   if (isSetItemMode && !isEdit) {
+//     setValue("unitId", "SET", { shouldValidate: true });
+//   }
+//   // eslint-disable-next-line react-hooks/exhaustive-deps
+// }, [isSetItemMode, isEdit]);
   // ---- Edit mode: existing item load karo ----
   useEffect(() => {
     if (isEdit && id) {
@@ -690,11 +693,7 @@ useEffect(() => {
                 ? `G-${item.groupId}`
                 : "",
 
-            unitId: item.unitId
-              ? String(item.unitId)
-              : String(item.unit || "").toLowerCase() === "set"
-                ? "SET"
-                : "",
+        unitId: item.unitId != null ? String(item.unitId) : "",
             setChildItems: Array.isArray(item.setChildItems)
               ? item.setChildItems.map((c: any) => ({
                   itemId: String(c.itemId),
@@ -724,6 +723,7 @@ useEffect(() => {
             barcode: item.barcode || "",
             status: item.status || "active",
           });
+          setEditSetMode(String(item.itemType || "").toLowerCase() === "set");
         } catch (err) {
           toasterrormsg("Failed to load item details");
         }
@@ -889,110 +889,116 @@ useEffect(() => {
   //   }
   // };
 
-  const onSubmit = async (data: ItemMasterFormValues) => {
-    try {
-      isSavingRef.current = true;
-      setSubmitting(true);
+const onSubmit = async (data: ItemMasterFormValues) => {
+  try {
+    isSavingRef.current = true;
+    setSubmitting(true);
 
-      // Barcode temporarily disabled, isliye backend ko mat bhejo
-      // Barcode temporarily disabled, isliye backend ko mat bhejo
-      const formData: Partial<ItemMasterFormValues> = { ...data };
-      delete formData.barcodeType;
-      delete formData.barcode;
+    // Barcode temporarily disabled, isliye backend ko mat bhejo
+    const formData: Partial<ItemMasterFormValues> = { ...data };
+    delete formData.barcodeType;
+    delete formData.barcode;
 
-      // "G-1" / "S-3" ko decode karke asli groupId + subGroupId nikalo
-      const selectedGroup = allGroupOptions.find((g) => g.id === data.groupId);
-      if (data.unitId === "SET" && (data.setChildItems || []).length === 0) {
-        toasterrormsg("Please add at least one set item");
-        setSetDrawerOpen(true);
+    // "G-1" / "S-3" ko decode karke asli groupId + subGroupId nikalo
+    const selectedGroup = allGroupOptions.find((g) => g.id === data.groupId);
+
+    // ---- Set item decide: mode=set (ya edit me itemType=set) ya unitId = static -1 ----
+    const isSetPayload =
+      isSetMode || data.unitId === STATIC_SET_UNIT_ID;
+
+    if (isSetPayload && (data.setChildItems || []).length === 0) {
+      toasterrormsg("Please add at least one set item");
+      setSetDrawerOpen(true);
+      isSavingRef.current = false;
+      setSubmitting(false);
+      return;
+    }
+
+    const payload = {
+      ...formData,
+      itemType: isSetPayload ? "set" : "normal",
+      unitId: isSetPayload ? Number(STATIC_SET_UNIT_ID) : Number(data.unitId),
+      unit: isSetPayload ? STATIC_SET_UNIT_LABEL : undefined,
+      itemCategoryId: Number(data.itemCategoryId),
+      groupId: Number(selectedGroup?.groupId),
+      subGroupId: selectedGroup?.subGroupId
+        ? Number(selectedGroup.subGroupId)
+        : null,
+      openingStock: data.openingStock ? Number(data.openingStock) : 0,
+      stockValue: data.stockValue ? Number(data.stockValue) : 0,
+      minQty: data.stockMapping ? data.minQty : null,
+      maxQty: data.stockMapping ? data.maxQty : null,
+      thickness: data.thickness ? Number(data.thickness) : null,
+      length: data.length ? Number(data.length) : null,
+      width: data.width ? Number(data.width) : null,
+      weight: data.weight ? Number(data.weight) : null,
+      setChildItems: isSetPayload
+        ? (data.setChildItems || []).map((c) => ({
+            itemId: Number(c.itemId),
+            qty: Number(c.qty),
+          }))
+        : [],
+    };
+
+    let res;
+
+    if (isEdit && id) {
+      res = await Put(
+        "master/itemmaster/update",
+        {
+          itemId: Number(id),
+          ...payload,
+        },
+        false,
+      );
+
+      if (res?.data?.status === 400 || res?.data?.success === false) {
         isSavingRef.current = false;
-        setSubmitting(false);
+        toasterrormsg(extractErrorMessage(res, "Something went wrong."));
         return;
       }
-      const payload = {
-        ...formData,
-    unitId: data.unitId === "SET" ? "SET" : Number(data.unitId),
-unit: data.unitId === "SET" ? "Set" : undefined,
-        itemCategoryId: Number(data.itemCategoryId),
-        groupId: Number(selectedGroup?.groupId),
-        subGroupId: selectedGroup?.subGroupId
-          ? Number(selectedGroup.subGroupId)
-          : null,
-        openingStock: data.openingStock ? Number(data.openingStock) : 0,
-        stockValue: data.stockValue ? Number(data.stockValue) : 0,
-        minQty: data.stockMapping ? data.minQty : null,
-        maxQty: data.stockMapping ? data.maxQty : null,
-        thickness: data.thickness ? Number(data.thickness) : null,
-        length: data.length ? Number(data.length) : null,
-        width: data.width ? Number(data.width) : null,
-        weight: data.weight ? Number(data.weight) : null,
-        setChildItems:
-          data.unitId === "SET"
-            ? (data.setChildItems || []).map((c) => ({
-                itemId: Number(c.itemId),
-                qty: Number(c.qty),
-              }))
-            : [],
+
+      toastsuccessmsg(extractErrorMessage(res, "Item updated successfully"));
+    } else {
+      // ===== companyId localStorage se, createdType default "Super Admin" =====
+      const companyId = localStorage.getItem("companyId") || "";
+
+      const createPayload = {
+        ...payload,
+        createdBy: Number(companyId),
+        createdType: "Super Admin",
       };
-      let res;
 
-      if (isEdit && id) {
-        res = await Put(
-          "master/itemmaster/update",
-          {
-            itemId: Number(id),
-            ...payload,
-          },
-          false,
-        );
+      res = await Post("master/itemmaster/create", createPayload, false);
 
-        if (res?.data?.status === 400 || res?.data?.success === false) {
-          isSavingRef.current = false;
-          toasterrormsg(extractErrorMessage(res, "Something went wrong."));
-          return;
-        }
-
-        toastsuccessmsg(extractErrorMessage(res, "Item updated successfully"));
-      } else {
-        // ===== companyId localStorage se, createdType default "Super Admin" =====
-        const companyId = localStorage.getItem("companyId") || "";
-
-        const createPayload = {
-          ...payload,
-          createdBy: Number(companyId),
-          createdType: "Super Admin",
-        };
-
-        res = await Post("master/itemmaster/create", createPayload, false);
-
-        if (res?.data?.status === 400 || res?.data?.success === false) {
-          isSavingRef.current = false;
-          toasterrormsg(extractErrorMessage(res, "Something went wrong."));
-          return;
-        }
-
-        toastsuccessmsg(extractErrorMessage(res, "Item created successfully"));
+      if (res?.data?.status === 400 || res?.data?.success === false) {
+        isSavingRef.current = false;
+        toasterrormsg(extractErrorMessage(res, "Something went wrong."));
+        return;
       }
 
-      reset(data);
-      setDirty(false);
-
-      setTimeout(() => {
-        isSavingRef.current = false;
-        navigate("/master/item-master");
-      }, 0);
-    } catch (err: any) {
-      isSavingRef.current = false;
-      toasterrormsg(
-        extractErrorMessage(
-          err?.response,
-          "Something went wrong. Please try again.",
-        ),
-      );
-    } finally {
-      setSubmitting(false);
+      toastsuccessmsg(extractErrorMessage(res, "Item created successfully"));
     }
-  };
+
+    reset(data);
+    setDirty(false);
+
+    setTimeout(() => {
+      isSavingRef.current = false;
+      navigate("/master/item-master");
+    }, 0);
+  } catch (err: any) {
+    isSavingRef.current = false;
+    toasterrormsg(
+      extractErrorMessage(
+        err?.response,
+        "Something went wrong. Please try again.",
+      ),
+    );
+  } finally {
+    setSubmitting(false);
+  }
+};
   return (
     <Page title={isEdit ? "Edit Item" : "Create Item"}>
       <div className="transition-content w-full px-(--margin-x) pb-8">
@@ -1208,21 +1214,17 @@ unit: data.unitId === "SET" ? "Set" : undefined,
                       rules={{ required: "Unit is required" }}
                       render={({ field: { value, onChange } }) => (
                         <Combobox
-                          data={uomOptions}
-                          value={
-                            uomOptions.find((item) => item.id === value) || null
-                          }
-                          onChange={(item: any) => {
-                            const newUnit = item?.id || "";
-                            onChange(newUnit);
-                            if (newUnit === "SET") {
-                              setSetDrawerOpen(true);
-                            } else {
-                              setValue("setChildItems", [], {
-                                shouldDirty: true,
-                              });
-                            }
-                          }}
+                         data={unitOptions}
+value={unitOptions.find((item) => item.id === value) || null}
+                         onChange={(item: any) => {
+  const newUnit = item?.id || "";
+  onChange(newUnit);
+  if (newUnit === STATIC_SET_UNIT_ID) {
+    setSetDrawerOpen(true);
+  } else {
+    setValue("setChildItems", [], { shouldDirty: true });
+  }
+}}
                           label="Unit / UOM"
                           placeholder={
                             loadingUoms ? "Loading..." : "Select unit"
@@ -1234,10 +1236,12 @@ unit: data.unitId === "SET" ? "Set" : undefined,
                       )}
                     />
                   </div>
-                  <AddMasterButton
-                    title="Add Unit"
-                    onClick={() => setUomDrawerOpen(true)}
-                  />
+                                    {!isSetMode && (
+                    <AddMasterButton
+                      title="Add Unit"
+                      onClick={() => setUomDrawerOpen(true)}
+                    />
+                  )}
                 </div>
            {isSetMode && (
   <div className="sm:col-span-2 lg:col-span-3">
