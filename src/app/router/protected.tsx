@@ -136,6 +136,14 @@ const protectedRoutes: RouteObject = {
                   }),
                 },
                 {
+                  path: "view/:id",
+                  lazy: async () => ({
+                    Component: (
+                      await import("@/app/pages/master/item-master/ItemMasterViewPage")
+                    ).default,
+                  }),
+                },
+                {
                   path: "barcode-manager",
                   lazy: async () => ({
                     Component: (
@@ -989,7 +997,6 @@ const protectedRoutes: RouteObject = {
                     ).default,
                   }),
                 },
-
               ],
             },
           ],

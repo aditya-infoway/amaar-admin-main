@@ -1,9 +1,4 @@
-import {
-  Menu,
-  MenuButton,
-  MenuItem,
-  MenuItems,
-} from "@headlessui/react";
+import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
 import {
   EllipsisHorizontalIcon,
   PencilIcon,
@@ -32,8 +27,8 @@ interface RowActionExtraItem {
 
 interface RowActionsOptions<T> {
   withView?: boolean;
-  withPrint?: boolean; 
-    withPrint2?: boolean;// NEW: meta.printRow call karta hai
+  withPrint?: boolean;
+  withPrint2?: boolean; // NEW: meta.printRow call karta hai
   edit?: boolean; // NEW: default true
   delete?: boolean; // NEW: default true
   extraItems?: (row: T) => RowActionExtraItem[];
@@ -51,7 +46,7 @@ export function createRowActions<T extends { id: string }>(
 ) {
   const withView = options?.withView ?? false;
   const withPrint = options?.withPrint ?? false;
-   const withPrint2 = options?.withPrint2 ?? false;
+  const withPrint2 = options?.withPrint2 ?? false;
   const showEdit = options?.edit ?? true;
   const showDelete = options?.delete ?? true;
 
@@ -82,8 +77,9 @@ export function createRowActions<T extends { id: string }>(
     const state = deleteError ? "error" : deleteSuccess ? "success" : "pending";
 
     const extraItems =
-      options?.extraItems?.(row.original)?.filter((item) => item.show !== false) ??
-      [];
+      options
+        ?.extraItems?.(row.original)
+        ?.filter((item) => item.show !== false) ?? [];
 
     return (
       <>
@@ -126,20 +122,22 @@ export function createRowActions<T extends { id: string }>(
                 )}
               </MenuItem>
             )}
-{withPrint2 && (
-  <MenuItem>
-    {({ focus }) => (
-      <button
-        type="button"
-        onClick={() => table.options.meta?.printRow2?.(row.original)}
-        className={itemClass(focus)}
-      >
-        <PrinterIcon className="size-4.5 stroke-1" />
-        <span>Print 2</span>
-      </button>
-    )}
-  </MenuItem>
-)}
+            {withPrint2 && (
+              <MenuItem>
+                {({ focus }) => (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      table.options.meta?.printRow2?.(row.original)
+                    }
+                    className={itemClass(focus)}
+                  >
+                    <PrinterIcon className="size-4.5 stroke-1" />
+                    <span>Print 2</span>
+                  </button>
+                )}
+              </MenuItem>
+            )}
             {extraItems.map((item) => {
               const Icon = item.icon ?? ArrowDownTrayIcon;
               return (
@@ -163,7 +161,9 @@ export function createRowActions<T extends { id: string }>(
                 {({ focus }) => (
                   <button
                     type="button"
-                    onClick={() => table.options.meta?.openEditDrawer?.(row.original)}
+                    onClick={() =>
+                      table.options.meta?.openEditDrawer?.(row.original)
+                    }
                     className={itemClass(focus)}
                   >
                     <PencilIcon className="size-4.5 stroke-1" />

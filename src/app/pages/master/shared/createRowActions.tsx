@@ -21,9 +21,17 @@ import {
 } from "@/components/shared/ConfirmModal";
 import { Button } from "@/components/ui";
 
+// 👇 Naya optional options param
+interface RowActionsOptions {
+  hideDelete?: boolean;
+}
+
 export function createRowActions<T extends { id: string }>(
   entityName: string,
+  options: RowActionsOptions = {},
 ) {
+  const { hideDelete = false } = options;
+
   const confirmMessages: ConfirmMessages = {
     pending: {
       description: `Are you sure you want to delete this ${entityName}? Once deleted, it cannot be restored.`,
@@ -55,8 +63,6 @@ export function createRowActions<T extends { id: string }>(
     }, [row, table.options.meta]);
 
     const state = deleteError ? "error" : deleteSuccess ? "success" : "pending";
-
-    // 👇 View sirf tabhi dikhega jab caller ne meta.viewRow diya ho
     const hasViewRow = !!table.options.meta?.viewRow;
 
     return (
@@ -78,7 +84,6 @@ export function createRowActions<T extends { id: string }>(
               anchor={{ to: "bottom end", gap: 8 }}
               className="dark:border-dark-500 dark:bg-dark-750 absolute z-100 w-[9rem] rounded-lg border border-gray-300 bg-white py-1 shadow-lg shadow-gray-200/50 outline-hidden dark:shadow-none"
             >
-              {/* 👇 NEW: View menu item */}
               {hasViewRow && (
                 <MenuItem>
                   {({ focus }) => (
@@ -118,37 +123,43 @@ export function createRowActions<T extends { id: string }>(
                   </button>
                 )}
               </MenuItem>
-              <MenuItem>
-                {({ focus }) => (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setDeleteError(false);
-                      setDeleteSuccess(false);
-                      setDeleteModalOpen(true);
-                    }}
-                    className={clsx(
-                      "text-this dark:text-this-light flex h-9 w-full items-center gap-3 px-3 tracking-wide outline-hidden transition-colors",
-                      focus && "bg-this/10 dark:bg-this-light/10",
-                    )}
-                  >
-                    <TrashIcon className="size-4.5 stroke-1" />
-                    <span>Delete</span>
-                  </button>
-                )}
-              </MenuItem>
+
+              {/* 👇 Delete sirf tab dikhe jab hideDelete false ho */}
+              {!hideDelete && (
+                <MenuItem>
+                  {({ focus }) => (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDeleteError(false);
+                        setDeleteSuccess(false);
+                        setDeleteModalOpen(true);
+                      }}
+                      className={clsx(
+                        "text-this dark:text-this-light flex h-9 w-full items-center gap-3 px-3 tracking-wide outline-hidden transition-colors",
+                        focus && "bg-this/10 dark:bg-this-light/10",
+                      )}
+                    >
+                      <TrashIcon className="size-4.5 stroke-1" />
+                      <span>Delete</span>
+                    </button>
+                  )}
+                </MenuItem>
+              )}
             </MenuItems>
           </Transition>
         </Menu>
 
-        <ConfirmModal
-          show={deleteModalOpen}
-          onClose={() => setDeleteModalOpen(false)}
-          messages={confirmMessages}
-          onOk={handleDelete}
-          confirmLoading={confirmDeleteLoading}
-          state={state}
-        />
+        {!hideDelete && (
+          <ConfirmModal
+            show={deleteModalOpen}
+            onClose={() => setDeleteModalOpen(false)}
+            messages={confirmMessages}
+            onOk={handleDelete}
+            confirmLoading={confirmDeleteLoading}
+            state={state}
+          />
+        )}
       </>
     );
   };

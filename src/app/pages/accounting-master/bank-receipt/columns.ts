@@ -8,11 +8,13 @@ import {
 import { TextCell } from "../shared/tableCells";
 import { ExportColumn } from "../shared/export";
 import { BankReceipt } from "../shared/types";
-import { PrinterIcon } from "@heroicons/react/24/outline";
+import { EyeIcon, PrinterIcon } from "@heroicons/react/24/outline";
 import type { MouseEvent } from "react";
 // const RowActions = createRowActions<BankReceipt>("bankReceipt");
 import { createElement } from "react";
 import { CellContext } from "@tanstack/react-table";
+
+import { URL as API_URL } from "@/ApiHelper";
 const TYPE_BADGE_STYLES: Record<string, string> = {
   BR: "bg-indigo-100 text-indigo-700",
   SIBR: "bg-amber-100 text-amber-700",
@@ -30,10 +32,38 @@ const TypeCell = (info: CellContext<BankReceipt, unknown>) => {
   );
 };
 // TODO: apna actual print logic yahan lagao
-const ActionsCell = (info: CellContext<BankReceipt, unknown>) =>
-  createElement(
+const FILE_BASE_URL = API_URL.localurl.replace(/\/$/, ""); // http://localhost:8001
+
+const ACTION_BTN_CLASS =
+  "rounded-md p-1.5 text-gray-500 transition hover:bg-gray-100 hover:text-primary-600 disabled:cursor-not-allowed disabled:opacity-30 dark:text-dark-200 dark:hover:bg-dark-600";
+
+const ActionsCell = (info: CellContext<BankReceipt, unknown>) => {
+  const proof = info.row.original.paymentProof;
+
+  return createElement(
     "div",
     { className: "flex items-center gap-2" },
+    // View proof
+    createElement(
+      "button",
+      {
+        type: "button",
+        title: proof ? "View payment proof" : "No proof uploaded",
+        "aria-label": "View payment proof",
+        disabled: !proof,
+        onClick: (e: MouseEvent) => {
+          e.stopPropagation();
+          window.open(
+            `${FILE_BASE_URL}/${proof!.replace(/^\//, "")}`,
+            "_blank",
+            "noopener,noreferrer",
+          );
+        },
+        className: ACTION_BTN_CLASS,
+      },
+      createElement(EyeIcon, { className: "size-5" }),
+    ),
+    // Print
     createElement(
       "button",
       {
@@ -44,12 +74,12 @@ const ActionsCell = (info: CellContext<BankReceipt, unknown>) =>
           e.stopPropagation();
           (info.table.options.meta as any)?.printRow?.(info.row.original);
         },
-        className:
-          "rounded-md p-1.5 text-gray-500 transition hover:bg-gray-100 hover:text-primary-600 dark:text-dark-200 dark:hover:bg-dark-600",
+        className: ACTION_BTN_CLASS,
       },
       createElement(PrinterIcon, { className: "size-5" }),
     ),
   );
+};
 export const columns: ColumnDef<BankReceipt>[] = [
   {
     id: "select",

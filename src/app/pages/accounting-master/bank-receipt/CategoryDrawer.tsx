@@ -7,7 +7,7 @@ import {
 } from "@headlessui/react";
 import { XMarkIcon } from "@heroicons/react/24/solid";
 import { Controller, useForm } from "react-hook-form";
-
+import { PaymentProofDropzone } from "../shared/PaymentProofDropzone";
 import { Listbox } from "@/components/shared/form/StyledListbox";
 import { Combobox } from "@/components/shared/form/StyledCombobox";
 import { Button, Input, Radio, Textarea } from "@/components/ui";
@@ -69,7 +69,7 @@ const paymentApi = {
       false,
     ),
   create: (payload: Record<string, any>) =>
-    Post("payment/bank-receipt/create", payload, false),
+    Post("payment/bank-receipt/create", payload, true),
 };
 
 export function BankReceiptDrawer({
@@ -129,7 +129,7 @@ export function BankReceiptDrawer({
 
   // selected Invoice / Sales Order ka pending amount (display + max limit)
   const [pendingAmount, setPendingAmount] = useState<number | null>(null);
-
+const [paymentProof, setPaymentProof] = useState<File | null>(null);
   // Drawer open hote hi current date + voucher no set (naya add karte waqt)
   useEffect(() => {
     if (!isOpen) return;
@@ -336,97 +336,184 @@ export function BankReceiptDrawer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [receiptMode]);
 
-  const handleClose = () => {
-    setPendingAmount(null);
-    reset();
-    close();
-  };
+const handleClose = () => {
+  setPendingAmount(null);
+  setPaymentProof(null);
+  setSalesOrderOptions([]);   // save ke baad purana pending amount na dikhe
+  setSalesInvoiceOptions([]);
+  reset();
+  close();
+};
 
-  const onSubmit = async (data: FormBankReceipt) => {
-    // salesorder mode — advance receipt (salesOrderId ke saath)
-    let salesOrderId: number | undefined;
-    if (data.receiptMode === "salesorder") {
-      const picked: any = Array.isArray(data.salesOrderNo)
-        ? data.salesOrderNo[0]
-        : data.salesOrderNo;
-      salesOrderId = Number(picked?.id ?? picked) || undefined;
-      if (!salesOrderId) {
-        toasterrormsg("Please select a Sales Order.");
-        return;
-      }
-      const so = salesOrderOptions.find((o) => o.id === String(salesOrderId));
-      if (so && Number(data.amount) > so.pendingAmount) {
-        toasterrormsg(
-          `Advance cannot exceed pending amount (${so.pendingAmount}).`,
-        );
-        return;
-      }
+  // const onSubmit = async (data: FormBankReceipt) => {
+  //   // salesorder mode — advance receipt (salesOrderId ke saath)
+  //   let salesOrderId: number | undefined;
+  //   if (data.receiptMode === "salesorder") {
+  //     const picked: any = Array.isArray(data.salesOrderNo)
+  //       ? data.salesOrderNo[0]
+  //       : data.salesOrderNo;
+  //     salesOrderId = Number(picked?.id ?? picked) || undefined;
+  //     if (!salesOrderId) {
+  //       toasterrormsg("Please select a Sales Order.");
+  //       return;
+  //     }
+  //     const so = salesOrderOptions.find((o) => o.id === String(salesOrderId));
+  //     if (so && Number(data.amount) > so.pendingAmount) {
+  //       toasterrormsg(
+  //         `Advance cannot exceed pending amount (${so.pendingAmount}).`,
+  //       );
+  //       return;
+  //     }
+  //   }
+
+  //   // salesinvoice mode (salesId ke saath)
+  //   let salesId: number | undefined;
+  //   if (data.receiptMode === "salesinvoice") {
+  //     const picked: any = Array.isArray(data.salesInvoiceNo)
+  //       ? data.salesInvoiceNo[0]
+  //       : data.salesInvoiceNo;
+  //     salesId = Number(picked?.id ?? picked) || undefined;
+  //     if (!salesId) {
+  //       toasterrormsg("Please select a Sales Invoice.");
+  //       return;
+  //     }
+  //     const inv = salesInvoiceOptions.find((o) => o.id === String(salesId));
+  //     if (inv && Number(data.amount) > inv.pendingAmount) {
+  //       toasterrormsg(
+  //         `Amount cannot exceed pending amount (${inv.pendingAmount}).`,
+  //       );
+  //       return;
+  //     }
+  //   }
+
+  //   try {
+  //     setSubmitting(true);
+  //     const financialYearId = localStorage.getItem("financialYearId");
+  //     const companyId = localStorage.getItem("companyId");
+
+  //     const res = await paymentApi.create({
+  //       bankAccountId: Number(data.bankAccount),
+  //       voucherNo: data.voucherNo,
+  //       date: data.date,
+  //       oppAccountId: Number(data.oppAccount),
+  //       amount: Number(data.amount),
+  //       transactionMode: data.transactionMode?.toUpperCase(),
+  //       chequeNo:
+  //         data.transactionMode === "cheque" ? data.chequeNumber : undefined,
+  //       chequeDate:
+  //         data.transactionMode === "cheque" ? data.chequeDate : undefined,
+  //       chequeClearDate:
+  //         data.transactionMode === "cheque" ? data.chequeClearDate : undefined,
+  //       narration: data.narration || "",
+  //       salesId, // invoice se link (manual me undefined)
+  //       salesOrderId, // SO advance link
+  //       financialYearId: financialYearId ? Number(financialYearId) : undefined,
+  //       createdBy: companyId ? Number(companyId) : undefined,
+  //       createdType: "Super Admin",
+  //     });
+
+  //     if (res?.data?.status === 400 || res?.data?.success === false) {
+  //       toasterrormsg(res?.data?.message || "Something went wrong.");
+  //       return;
+  //     }
+
+  //     toastsuccessmsg(res?.data?.message || "Bank receipt saved successfully");
+  //     onSaved();
+  //     handleClose();
+  //   } catch (err: any) {
+  //     toasterrormsg(
+  //       err?.response?.data?.message ||
+  //         "Something went wrong. Please try again.",
+  //     );
+  //   } finally {
+  //     setSubmitting(false);
+  //   }
+  // };
+const onSubmit = async (data: FormBankReceipt) => {
+  // salesorder mode: advance receipt (salesOrderId ke saath)
+  let salesOrderId: number | undefined;
+  if (data.receiptMode === "salesorder") {
+    const picked: any = Array.isArray(data.salesOrderNo)
+      ? data.salesOrderNo[0]
+      : data.salesOrderNo;
+    salesOrderId = Number(picked?.id ?? picked) || undefined;
+    if (!salesOrderId) {
+      toasterrormsg("Please select a Sales Order.");
+      return;
+    }
+    const so = salesOrderOptions.find((o) => o.id === String(salesOrderId));
+    if (so && Number(data.amount) > so.pendingAmount) {
+      toasterrormsg(`Advance cannot exceed pending amount (${so.pendingAmount}).`);
+      return;
+    }
+  }
+
+  // salesinvoice mode (salesId ke saath)
+  let salesId: number | undefined;
+  if (data.receiptMode === "salesinvoice") {
+    const picked: any = Array.isArray(data.salesInvoiceNo)
+      ? data.salesInvoiceNo[0]
+      : data.salesInvoiceNo;
+    salesId = Number(picked?.id ?? picked) || undefined;
+    if (!salesId) {
+      toasterrormsg("Please select a Sales Invoice.");
+      return;
+    }
+    const inv = salesInvoiceOptions.find((o) => o.id === String(salesId));
+    if (inv && Number(data.amount) > inv.pendingAmount) {
+      toasterrormsg(`Amount cannot exceed pending amount (${inv.pendingAmount}).`);
+      return;
+    }
+  }
+
+  try {
+    setSubmitting(true);
+    const financialYearId = localStorage.getItem("financialYearId");
+    const companyId = localStorage.getItem("companyId");
+
+    // File upload hai, isliye JSON ki jagah FormData
+    const formData = new FormData();
+    formData.append("bankAccountId", String(Number(data.bankAccount)));
+    formData.append("voucherNo", data.voucherNo);
+    formData.append("date", data.date);
+    formData.append("oppAccountId", String(Number(data.oppAccount)));
+    formData.append("amount", String(Number(data.amount)));
+    formData.append("transactionMode", String(data.transactionMode).toUpperCase());
+    formData.append("narration", data.narration || "");
+    formData.append("createdType", "Super Admin");
+
+    if (financialYearId) formData.append("financialYearId", financialYearId);
+    if (companyId) formData.append("createdBy", companyId);
+
+    if (data.transactionMode === "cheque") {
+      formData.append("chequeNo", data.chequeNumber || "");
+      formData.append("chequeDate", data.chequeDate || "");
+      formData.append("chequeClearDate", data.chequeClearDate || "");
     }
 
-    // salesinvoice mode (salesId ke saath)
-    let salesId: number | undefined;
-    if (data.receiptMode === "salesinvoice") {
-      const picked: any = Array.isArray(data.salesInvoiceNo)
-        ? data.salesInvoiceNo[0]
-        : data.salesInvoiceNo;
-      salesId = Number(picked?.id ?? picked) || undefined;
-      if (!salesId) {
-        toasterrormsg("Please select a Sales Invoice.");
-        return;
-      }
-      const inv = salesInvoiceOptions.find((o) => o.id === String(salesId));
-      if (inv && Number(data.amount) > inv.pendingAmount) {
-        toasterrormsg(
-          `Amount cannot exceed pending amount (${inv.pendingAmount}).`,
-        );
-        return;
-      }
+    // undefined append mat karo, warna "undefined" string chali jati hai
+    if (salesId) formData.append("salesId", String(salesId));
+    if (salesOrderId) formData.append("salesOrderId", String(salesOrderId));
+    if (paymentProof) formData.append("paymentProof", paymentProof);
+
+    const res = await paymentApi.create(formData);
+
+    if (res?.data?.status === 400 || res?.data?.success === false) {
+      toasterrormsg(res?.data?.message || "Something went wrong.");
+      return;
     }
 
-    try {
-      setSubmitting(true);
-      const financialYearId = localStorage.getItem("financialYearId");
-      const companyId = localStorage.getItem("companyId");
-
-      const res = await paymentApi.create({
-        bankAccountId: Number(data.bankAccount),
-        voucherNo: data.voucherNo,
-        date: data.date,
-        oppAccountId: Number(data.oppAccount),
-        amount: Number(data.amount),
-        transactionMode: data.transactionMode?.toUpperCase(),
-        chequeNo:
-          data.transactionMode === "cheque" ? data.chequeNumber : undefined,
-        chequeDate:
-          data.transactionMode === "cheque" ? data.chequeDate : undefined,
-        chequeClearDate:
-          data.transactionMode === "cheque" ? data.chequeClearDate : undefined,
-        narration: data.narration || "",
-        salesId, // invoice se link (manual me undefined)
-        salesOrderId, // SO advance link
-        financialYearId: financialYearId ? Number(financialYearId) : undefined,
-        createdBy: companyId ? Number(companyId) : undefined,
-        createdType: "Super Admin",
-      });
-
-      if (res?.data?.status === 400 || res?.data?.success === false) {
-        toasterrormsg(res?.data?.message || "Something went wrong.");
-        return;
-      }
-
-      toastsuccessmsg(res?.data?.message || "Bank receipt saved successfully");
-      onSaved();
-      handleClose();
-    } catch (err: any) {
-      toasterrormsg(
-        err?.response?.data?.message ||
-          "Something went wrong. Please try again.",
-      );
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
+    toastsuccessmsg(res?.data?.message || "Bank receipt saved successfully");
+    onSaved();
+    handleClose();
+  } catch (err: any) {
+    toasterrormsg(
+      err?.response?.data?.message || "Something went wrong. Please try again.",
+    );
+  } finally {
+    setSubmitting(false);
+  }
+};
   return (
     <Transition appear show={isOpen} as={Fragment}>
       <Dialog as="div" className="relative z-100" onClose={handleClose}>
@@ -558,7 +645,7 @@ export function BankReceiptDrawer({
                   )}
                 />
               )}
-
+      <div className="border-primary my-8 border-t-3 border-dotted" />
               {/* Bank Account / Voucher No / Date */}
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <Controller
@@ -805,6 +892,8 @@ export function BankReceiptDrawer({
                 placeholder="Enter Narration"
                 error={errors.narration?.message}
               />
+      <div className="border-primary my-8 border-t-3 border-dotted" />
+              <PaymentProofDropzone file={paymentProof} onChange={setPaymentProof} />
             </div>
 
             {/* Footer */}

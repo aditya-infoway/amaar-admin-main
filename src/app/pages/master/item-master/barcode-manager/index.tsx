@@ -1,14 +1,15 @@
 import {
-  flexRender,
   getCoreRowModel,
   getFilteredRowModel,
+  getPaginationRowModel,
   RowSelectionState,
   useReactTable,
 } from "@tanstack/react-table";
 import { useEffect, useMemo, useState } from "react";
 
 import { Page } from "@/components/shared/Page";
-import { Table, THead, TBody, Th, Tr, Td, Card, Button, Input } from "@/components/ui";
+import { Card, Button, Input } from "@/components/ui";
+import { MasterTable } from "../shared/MasterTable"; // ⚠️ folder path apne hisaab se
 import { Get, Put, Post, toastsuccessmsg, toasterrormsg } from "@/ApiHelper";
 import { fuzzyFilter } from "@/utils/react-table/fuzzyFilter";
 import { BarcodeItem, mapApiToBarcodeItem } from "./data";
@@ -164,6 +165,7 @@ export default function BarcodeManagerPage() {
   const pendingTable = useReactTable({
     data: pendingItems,
     columns: pendingColumns,
+    getPaginationRowModel: getPaginationRowModel(),
     state: { globalFilter, rowSelection: pendingRowSelection },
     enableRowSelection: true,
     getRowId: (row) => row.id,
@@ -178,6 +180,7 @@ export default function BarcodeManagerPage() {
   const generatedTable = useReactTable({
     data: generatedItems,
     columns: generatedColumns,
+    getPaginationRowModel: getPaginationRowModel(),
     state: { globalFilter, rowSelection: generatedRowSelection },
     enableRowSelection: true,
     getRowId: (row) => row.id,
@@ -276,54 +279,19 @@ export default function BarcodeManagerPage() {
           </div>
 
           {/* Table — theme datatable pattern */}
-          <div className="table-wrapper min-w-full grow overflow-x-auto">
-            <Table hoverable className="w-full text-left rtl:text-right">
-              <THead>
-                {activeTable.getHeaderGroups().map((headerGroup) => (
-                  <Tr key={headerGroup.id}>
-                    {headerGroup.headers.map((header) => (
-                      <Th
-                        key={header.id}
-                        className="dark:bg-dark-800 dark:text-dark-100 bg-gray-200 font-semibold text-gray-800 uppercase first:ltr:rounded-tl-lg last:ltr:rounded-tr-lg first:rtl:rounded-tr-lg last:rtl:rounded-tl-lg"
-                      >
-                        {header.isPlaceholder
-                          ? null
-                          : flexRender(header.column.columnDef.header, header.getContext())}
-                      </Th>
-                    ))}
-                  </Tr>
-                ))}
-              </THead>
-              <TBody>
-                {loading ? (
-                  <Tr>
-                    <Td colSpan={activeTable.getAllColumns().length} className="py-6 text-center">
-                      Loading...
-                    </Td>
-                  </Tr>
-                ) : activeTable.getRowModel().rows.length === 0 ? (
-                  <Tr>
-                    <Td colSpan={activeTable.getAllColumns().length} className="py-6 text-center">
-                      {activeTab === "pending" ? "No pending items found." : "No generated barcodes found."}
-                    </Td>
-                  </Tr>
-                ) : (
-                  activeTable.getRowModel().rows.map((row) => (
-                    <Tr
-                      key={row.id}
-                      className="dark:border-b-dark-500 relative border-y border-transparent border-b-gray-200"
-                    >
-                      {row.getVisibleCells().map((cell) => (
-                        <Td key={cell.id} className="dark:bg-dark-900 relative bg-white">
-                          {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                        </Td>
-                      ))}
-                    </Tr>
-                  ))
-                )}
-              </TBody>
-            </Table>
-          </div>
+        <MasterTable
+  key={activeTab}
+  table={activeTable}
+  columnCount={activeTable.getAllColumns().length}
+  emptyMessage={
+    loading
+      ? "Loading..."
+      : activeTab === "pending"
+        ? "No pending items found."
+        : "No generated barcodes found."
+  }
+  bordered
+/>
         </Card>
       </div>
 

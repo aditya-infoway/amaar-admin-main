@@ -14,7 +14,7 @@ import { Contra } from "../shared/types";
 import { DatePicker } from "@/components/shared/form/Datepicker";
 import { AccountListbox, AccountOption } from "@/components/shared/form/AccountListbox";
 import { Get, Post, toastsuccessmsg, toasterrormsg } from "@/ApiHelper";
-
+import { PaymentProofDropzone } from "../shared/PaymentProofDropzone";
 interface ContraDrawerProps {
   isOpen: boolean;
   close: () => void;
@@ -31,7 +31,7 @@ interface AccountListItem {
 const paymentApi = {
   nextVoucherNo: (financialYearId: string) =>
     Get("payment/next-voucher-no", { financialYearId, voucherType: "CONTRA" }, false),
-  create: (payload: Record<string, any>) => Post("payment/contra/create", payload, false),
+  create: (payload: Record<string, any>) => Post("payment/contra/create", payload, true),
 };
 
 export function ContraDrawer({
@@ -68,7 +68,7 @@ export function ContraDrawer({
   const [oppLoading, setOppLoading] = useState(false);
 
   const [voucherLoading, setVoucherLoading] = useState(false);
-
+const [paymentProof, setPaymentProof] = useState<File | null>(null);
   const getAccountLabel = () => {
     switch (currentType) {
       case "deposit":
@@ -212,48 +212,52 @@ export function ContraDrawer({
     currentType === "transfer" && selectedAccount
       ? oppAccountOptions.filter((item) => item.id !== selectedAccount)
       : oppAccountOptions;
-
-  const handleClose = () => {
-    reset();
-    close();
-  };
+const handleClose = () => {
+  reset();
+  setPaymentProof(null);
+  close();
+};
 
   // ✅ CHANGED — ab real API call hoga, local state manage nahi
-  const onSubmit = async (data: Contra) => {
-    try {
-      setSubmitting(true);
-      const financialYearId = localStorage.getItem("financialYearId");
-      const companyId = localStorage.getItem("companyId");
+ const onSubmit = async (data: Contra) => {
+  try {
+    setSubmitting(true);
+    const financialYearId = localStorage.getItem("financialYearId");
+    const companyId = localStorage.getItem("companyId");
 
-      const res = await paymentApi.create({
-        type: data.type,
-        accountId: Number(data.account),
-        voucherNo: data.voucherNo,
-        date: data.date,
-        oppAccountId: Number(data.oppAccount),
-        amount: Number(data.amount),
-        narration: data.narration || "",
-        financialYearId: financialYearId ? Number(financialYearId) : undefined,
-        createdBy: companyId ? Number(companyId) : undefined,
-        createdType: "Super Admin",
-      });
+    // File upload hai, isliye JSON ki jagah FormData
+    const formData = new FormData();
+    formData.append("type", data.type);
+    formData.append("accountId", String(Number(data.account)));
+    formData.append("voucherNo", data.voucherNo);
+    formData.append("date", data.date);
+    formData.append("oppAccountId", String(Number(data.oppAccount)));
+    formData.append("amount", String(Number(data.amount)));
+    formData.append("narration", data.narration || "");
+    formData.append("createdType", "Super Admin");
 
-      if (res?.data?.status === 400 || res?.data?.success === false) {
-        toasterrormsg(res?.data?.message || "Something went wrong.");
-        return;
-      }
+    if (financialYearId) formData.append("financialYearId", financialYearId);
+    if (companyId) formData.append("createdBy", companyId);
+    if (paymentProof) formData.append("paymentProof", paymentProof);
 
-      toastsuccessmsg(res?.data?.message || "Contra saved successfully");
-      onSaved();
-      handleClose();
-    } catch (err: any) {
-      toasterrormsg(
-        err?.response?.data?.message || "Something went wrong. Please try again.",
-      );
-    } finally {
-      setSubmitting(false);
+    const res = await paymentApi.create(formData);
+
+    if (res?.data?.status === 400 || res?.data?.success === false) {
+      toasterrormsg(res?.data?.message || "Something went wrong.");
+      return;
     }
-  };
+
+    toastsuccessmsg(res?.data?.message || "Contra saved successfully");
+    onSaved();
+    handleClose();
+  } catch (err: any) {
+    toasterrormsg(
+      err?.response?.data?.message || "Something went wrong. Please try again.",
+    );
+  } finally {
+    setSubmitting(false);
+  }
+};
 
   return (
     <Transition appear show={isOpen} as={Fragment}>
@@ -441,6 +445,8 @@ export function ContraDrawer({
                 placeholder="Enter Narration"
                 error={errors.narration?.message}
               />
+
+              <PaymentProofDropzone file={paymentProof} onChange={setPaymentProof} />
             </div>
 
             <div className="flex justify-end gap-3 border-t border-gray-200 px-4 py-4 dark:border-dark-500 sm:px-5">

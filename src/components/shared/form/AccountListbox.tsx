@@ -22,6 +22,7 @@ interface AccountListboxProps {
     label?: string;
     placeholder?: string;
     error?: string;
+     disabled?: boolean;
 }
 
 export function AccountListbox({
@@ -31,6 +32,7 @@ export function AccountListbox({
     label,
     placeholder = "Select account",
     error,
+       disabled = false, 
 }: AccountListboxProps) {
     const [search, setSearch] = useState("");
 
@@ -49,21 +51,22 @@ export function AccountListbox({
                 </label>
             )}
 
-            <Listbox value={value ?? undefined} onChange={onChange}>
+            <Listbox value={value ?? undefined} onChange={onChange} disabled={disabled}>
                 {({ open }) => (
                     <div className="relative">
                         {/* Trigger — matches Tailux Input border/spacing/font */}
                         <ListboxButton
-                            className={`relative h-9 w-full cursor-pointer rounded-lg border bg-white px-3 py-2 text-left text-sm transition
-                focus:outline-none 
-                dark:bg-dark-700 dark:text-dark-100
-                ${error
-                                    ? "border-error focus:ring-error/30"
-                                    : open
-                                        ? "border-primary ring-2 ring-primary/30"
-                                        : "border-gray-300 dark:border-dark-500 hover:border-gray-400 dark:hover:border-dark-400"
-                                }`}
-                        >
+               className={`relative h-9 w-full rounded-lg border bg-white px-3 py-2 text-left text-sm transition
+        focus:outline-none 
+        dark:bg-dark-700 dark:text-dark-100
+        ${disabled ? "cursor-not-allowed opacity-60 bg-gray-100 dark:bg-dark-600" : "cursor-pointer"}
+        ${error
+            ? "border-error focus:ring-error/30"
+            : open
+                ? "border-primary ring-2 ring-primary/30"
+                : "border-gray-300 dark:border-dark-500 hover:border-gray-400 dark:hover:border-dark-400"
+        }`}
+>
                             {value ? (
                                 <div className="flex items-center justify-between gap-2 pr-5">
                                     <span className="truncate text-sm text-gray-800 dark:text-dark-100">

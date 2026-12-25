@@ -86,7 +86,9 @@ export default function ItemMasterListPage() {
     try {
       const response = await Get("master/itemmaster/template-lists", {}, false);
       if (!response.data?.success) {
-        return toasterrormsg(response.data?.message || "Failed to load template data.");
+        return toasterrormsg(
+          response.data?.message || "Failed to load template data.",
+        );
       }
       await downloadItemImportTemplate({
         categories: response.data.data?.categories || [],
@@ -137,7 +139,9 @@ export default function ItemMasterListPage() {
         if (item.unit && !unitOption)
           rowErrors.push(`Row ${rowNum}: Unit "${item.unit}" is not valid`);
         if (item.taxSlab && !taxOption)
-          rowErrors.push(`Row ${rowNum}: Tax Slab "${item.taxSlab}" is not valid`);
+          rowErrors.push(
+            `Row ${rowNum}: Tax Slab "${item.taxSlab}" is not valid`,
+          );
 
         return {
           ...item,
@@ -223,24 +227,23 @@ export default function ItemMasterListPage() {
   // 👇 Tab ke hisab se data filter (Normal vs Set Item)
   // NOTE: Agar aapke data me set item pehchanne ke liye koi field hai (e.g. isSetItem / itemType / categoryName === "Set"),
   // to yahan us condition ko adjust kar lein. Niche default logic diya hai.
-const filteredData = useMemo(() => {
-  return data.filter((item: any) => {
-    // Set item sirf static unitId (-1) se decide hoga
-  const isSetItem =
-  item.isSetItem === true || Number(item.unitId) === -1;
+  const filteredData = useMemo(() => {
+    return data.filter((item: any) => {
+      // Set item sirf static unitId (-1) se decide hoga
+      const isSetItem = item.isSetItem === true || Number(item.unitId) === -1;
 
-    if (activeTab === "set" && !isSetItem) return false;
-    if (activeTab === "normal" && isSetItem) return false;
+      if (activeTab === "set" && !isSetItem) return false;
+      if (activeTab === "normal" && isSetItem) return false;
 
-    if (
-      filterCode &&
-      !item.itemCode.toLowerCase().includes(filterCode.toLowerCase())
-    )
-      return false;
-    if (filterCategory && item.categoryName !== filterCategory) return false;
-    return true;
-  });
-}, [data, filterCode, filterCategory, activeTab]);
+      if (
+        filterCode &&
+        !item.itemCode.toLowerCase().includes(filterCode.toLowerCase())
+      )
+        return false;
+      if (filterCategory && item.categoryName !== filterCategory) return false;
+      return true;
+    });
+  }, [data, filterCode, filterCategory, activeTab]);
 
   const handleDeleteOne = async (row: ItemMaster) => {
     try {
@@ -287,8 +290,16 @@ const filteredData = useMemo(() => {
     enableRowSelection: true,
     getRowId: (row) => row.id,
     meta: {
-   openEditDrawer: (row: ItemMaster) =>
-  navigate(`/master/item-master/edit/${row.id}`),
+      openEditDrawer: (row: ItemMaster) =>
+        navigate(`/master/item-master/edit/${row.id}`),
+      viewRow: (row: ItemMaster) => {
+        const isSet =
+          (row as any).itemType?.toLowerCase() === "set" ||
+          String((row as any).unitId) === "-1";
+        navigate(
+          `/master/item-master/view/${row.id}?mode=${isSet ? "set" : "normal"}`,
+        );
+      },
       deleteRow: (row) => handleDeleteOne(row.original),
       deleteRows: (rows) => handleDeleteMany(rows),
     },
@@ -313,13 +324,13 @@ const filteredData = useMemo(() => {
           table={table}
           showFilters={showFilters}
           onToggleFilters={() => setShowFilters((v) => !v)}
-        onCreate={() =>
-  navigate(
-    activeTab === "set"
-      ? "/master/item-master/create?mode=set"
-      : "/master/item-master/create?mode=normal",
-  )
-}
+          onCreate={() =>
+            navigate(
+              activeTab === "set"
+                ? "/master/item-master/create?mode=set"
+                : "/master/item-master/create?mode=normal",
+            )
+          }
           importButton={
             <Button
               variant="outlined"
@@ -454,7 +465,9 @@ const filteredData = useMemo(() => {
                 >
                   <Upload className="size-6" />
                   <span className="text-sm">
-                    {importFile ? importFile.name : "Select an Excel / CSV file"}
+                    {importFile
+                      ? importFile.name
+                      : "Select an Excel / CSV file"}
                   </span>
                 </div>
               </div>

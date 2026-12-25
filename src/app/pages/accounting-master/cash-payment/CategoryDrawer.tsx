@@ -12,9 +12,13 @@ import { Listbox } from "@/components/shared/form/StyledListbox";
 import { Button, Input, Radio, Textarea } from "@/components/ui";
 import { CashPayment } from "../shared/types";
 import { DatePicker } from "@/components/shared/form/Datepicker";
-import { AccountListbox, AccountOption } from "@/components/shared/form/AccountListbox";
+import {
+  AccountListbox,
+  AccountOption,
+} from "@/components/shared/form/AccountListbox";
 import { Get, Post, toastsuccessmsg, toasterrormsg } from "@/ApiHelper";
-
+import { PaymentProofDropzone } from "../shared/PaymentProofDropzone";
+import { Combobox } from "@/components/shared/form/StyledCombobox";
 interface CashPaymentDrawerProps {
   isOpen: boolean;
   close: () => void;
@@ -23,18 +27,32 @@ interface CashPaymentDrawerProps {
 
 const paymentApi = {
   nextVoucherNo: (financialYearId: string) =>
-    Get("payment/next-voucher-no", { financialYearId, voucherType: "CASH PAYMENT" }, false),
-  create: (payload: Record<string, any>) => Post("payment/cash/create", payload, false),
+    Get(
+      "payment/next-voucher-no",
+      { financialYearId, voucherType: "CASH PAYMENT" },
+      false,
+    ),
+  create: (payload: Record<string, any>) =>
+    Post("payment/cash/create", payload, true),
 };
 
 const accountApi = {
   cashList: () => Get("master/account/cash/list", {}, false),
   oppList: () => Get("master/account/opposite/list", {}, false),
 };
+const purchaseApi = {
+  pendingList: () => Get("purchase/pending-list", {}, false), // apne route ke hisaab se
+};
+type PaymentModeType = "manual" | "purchase" | "bom";
 
+type CashPaymentForm = Omit<CashPayment, "id" | "paymentMode" | "createdAt"> & {
+  paymentMode: PaymentModeType;
+  purchaseId: string;
+};
 // 👇 Complete empty defaults — ye hamesha yahi ek jagah se reset hoga, partial object kahin bhi nahi
-const emptyDefaults = {
-  paymentMode: "manual" as const,
+const emptyDefaults: CashPaymentForm = {
+  paymentMode: "manual",
+  purchaseId: "",
   cashAccount: "",
   voucherNo: "",
   date: "",
@@ -43,11 +61,19 @@ const emptyDefaults = {
   narration: "",
 };
 
-export function CashPaymentDrawer({ isOpen, close, onSaved }: CashPaymentDrawerProps) {
+export function CashPaymentDrawer({
+  isOpen,
+  close,
+  onSaved,
+}: CashPaymentDrawerProps) {
   const [submitting, setSubmitting] = useState(false);
-  const [cashAccountOptions, setCashAccountOptions] = useState<{ id: string; label: string }[]>([]);
-  const [oppAccountOptions, setOppAccountOptions] = useState<AccountOption[]>([]);
-
+  const [cashAccountOptions, setCashAccountOptions] = useState<
+    { id: string; label: string }[]
+  >([]);
+  const [oppAccountOptions, setOppAccountOptions] = useState<AccountOption[]>(
+    [],
+  );
+  const [paymentProof, setPaymentProof] = useState<File | null>(null);
   const {
     register,
     handleSubmit,
@@ -56,20 +82,21 @@ export function CashPaymentDrawer({ isOpen, close, onSaved }: CashPaymentDrawerP
     reset,
     setValue,
     formState: { errors },
-  } = useForm<CashPayment & { paymentMode: "manual" | "bom" }>({
+  } = useForm<CashPaymentForm>({
     defaultValues: emptyDefaults,
   });
-
+  const [purchaseOptions, setPurchaseOptions] = useState<any[]>([]);
   const paymentMode = watch("paymentMode");
 
   // Drawer open hote hi: SABSE PEHLE form ko fully reset karo, phir data fetch karo
   useEffect(() => {
     if (!isOpen) return;
 
-    reset(emptyDefaults);            // 👈 purana data (amount/narration/accounts) turant saaf
-    setCashAccountOptions([]);        // dropdown options bhi reset — purani list flash na ho
+    reset(emptyDefaults); // 👈 purana data (amount/narration/accounts) turant saaf
+    setCashAccountOptions([]); // dropdown options bhi reset — purani list flash na ho
     setOppAccountOptions([]);
-
+    setPurchaseOptions([]);
+    setPaymentProof(null);
     (async () => {
       try {
         const financialYearId = localStorage.getItem("financialYearId") || "";
@@ -82,7 +109,10 @@ export function CashPaymentDrawer({ isOpen, close, onSaved }: CashPaymentDrawerP
 
         const cashList = cashRes?.data?.data || [];
         setCashAccountOptions(
-          cashList.map((a: any) => ({ id: String(a.id), label: a.accountName })),
+          cashList.map((a: any) => ({
+            id: String(a.id),
+            label: a.accountName,
+          })),
         );
 
         const oppList = oppRes?.data?.data || [];
@@ -103,9 +133,29 @@ export function CashPaymentDrawer({ isOpen, close, onSaved }: CashPaymentDrawerP
       }
     })();
   }, [isOpen, reset, setValue]);
-
+  useEffect(() => {
+    if (!isOpen || paymentMode !== "purchase") return;
+    (async () => {
+      try {
+        const res = await purchaseApi.pendingList();
+        setPurchaseOptions(
+          (res?.data?.data || []).map((p: any) => ({
+            id: String(p.purchaseId),
+            value: String(p.purchaseId),
+            label: String(p.billNo),
+            party: p.supplierName,
+            pending: `₹${Number(p.pendingAmount).toLocaleString("en-IN")}`,
+            accountId: String(p.accountId),
+            pendingAmount: p.pendingAmount,
+          })),
+        );
+      } catch {
+        toasterrormsg("Failed to load pending purchases");
+      }
+    })();
+  }, [isOpen, paymentMode]);
   const handleClose = () => {
-    reset(emptyDefaults);   // 👈 yaha bhi complete object se reset
+    reset(emptyDefaults); // 👈 yaha bhi complete object se reset
     close();
   };
 
@@ -120,17 +170,28 @@ export function CashPaymentDrawer({ isOpen, close, onSaved }: CashPaymentDrawerP
       const financialYearId = localStorage.getItem("financialYearId");
       const companyId = localStorage.getItem("companyId");
 
-      const res = await paymentApi.create({
-        cashAccountId: Number(data.cashAccount),
-        voucherNo: data.voucherNo,
-        date: data.date,
-        oppAccountId: Number(data.oppAccount),
-        amount: Number(data.amount),
-        narration: data.narration || "",
-        financialYearId: financialYearId ? Number(financialYearId) : undefined,
-        createdBy: companyId ? Number(companyId) : undefined,
-        createdType: "Super Admin",
-      });
+      // File upload hai, isliye JSON ki jagah FormData
+      const formData = new FormData();
+      formData.append("cashAccountId", String(Number(data.cashAccount)));
+      formData.append("voucherNo", data.voucherNo);
+      formData.append("date", data.date);
+      formData.append("oppAccountId", String(Number(data.oppAccount)));
+      formData.append("amount", String(Number(data.amount)));
+      formData.append("narration", data.narration || "");
+      formData.append("createdType", "Super Admin");
+
+      if (financialYearId) formData.append("financialYearId", financialYearId);
+      if (companyId) formData.append("createdBy", companyId);
+
+      // undefined/null FormData me "undefined"/"null" string ban jata hai, isliye sirf value ho tab append karo
+      if (data.paymentMode === "purchase" && data.purchaseId) {
+        formData.append("purchaseId", String(Number(data.purchaseId)));
+      }
+      if (paymentProof) {
+        formData.append("paymentProof", paymentProof);
+      }
+
+      const res = await paymentApi.create(formData);
 
       if (res?.data?.status === 400 || res?.data?.success === false) {
         toasterrormsg(res?.data?.message || "Something went wrong.");
@@ -139,9 +200,12 @@ export function CashPaymentDrawer({ isOpen, close, onSaved }: CashPaymentDrawerP
 
       toastsuccessmsg(res?.data?.message || "Cash payment saved successfully");
       onSaved();
-      handleClose();   // 👈 save ke baad bhi fully reset hoke close hoga
+      handleClose(); // save ke baad fully reset hoke close hoga
     } catch (err: any) {
-      toasterrormsg(err?.response?.data?.message || "Something went wrong. Please try again.");
+      toasterrormsg(
+        err?.response?.data?.message ||
+          "Something went wrong. Please try again.",
+      );
     } finally {
       setSubmitting(false);
     }
@@ -169,34 +233,101 @@ export function CashPaymentDrawer({ isOpen, close, onSaved }: CashPaymentDrawerP
           leave="ease-in transform-gpu transition-transform duration-200"
           leaveFrom="translate-x-0"
           leaveTo="translate-x-full"
-          className="dark:bg-dark-700 fixed top-0 right-0 flex h-full w-full lg:max-w-[50%] transform-gpu flex-col bg-white transition-transform duration-200"
+          className="dark:bg-dark-700 fixed top-0 right-0 flex h-full w-full transform-gpu flex-col bg-white transition-transform duration-200 lg:max-w-[50%]"
         >
-          <div className="flex items-center justify-between border-b border-gray-200 px-4 py-4 dark:border-dark-500 sm:px-5 bg-primary-600">
-            <h3 className="text-lg font-semibold text-white">Add Cash Payment</h3>
-            <Button onClick={handleClose} variant="flat" isIcon className="size-6 rounded-full text-white">
+          <div className="dark:border-dark-500 bg-primary-600 flex items-center justify-between border-b border-gray-200 px-4 py-4 sm:px-5">
+            <h3 className="text-lg font-semibold text-white">
+              Add Cash Payment
+            </h3>
+            <Button
+              onClick={handleClose}
+              variant="flat"
+              isIcon
+              className="size-6 rounded-full text-white"
+            >
               <XMarkIcon className="size-4.5" />
             </Button>
           </div>
 
-          <form onSubmit={handleSubmit(onSubmit)} className="flex grow flex-col overflow-hidden">
+          <form
+            onSubmit={handleSubmit(onSubmit)}
+            className="flex grow flex-col overflow-hidden"
+          >
             <div className="hide-scrollbar grow space-y-4 overflow-y-auto px-4 py-4 sm:px-5">
               <Controller
                 control={control}
                 name="paymentMode"
                 render={({ field }) => (
                   <div className="flex items-center gap-6 py-2">
-                    <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-gray-700 dark:text-dark-100">
-                      <Radio checked={field.value === "manual"} onChange={() => field.onChange("manual")} />
+                    <label className="dark:text-dark-100 flex cursor-pointer items-center gap-2 text-sm font-medium text-gray-700">
+                      <Radio
+                        checked={field.value === "manual"}
+                        onChange={() => {
+                          field.onChange("manual");
+                          setValue("purchaseId", "");
+                          setValue("oppAccount", "");
+                          setValue("amount", "");
+                          setPurchaseOptions([]);
+                        }}
+                      />
                       Manual
                     </label>
+                    <label className="dark:text-dark-100 flex cursor-pointer items-center gap-2 text-sm font-medium text-gray-700">
+                      <Radio
+                        checked={field.value === "purchase"}
+                        onChange={() => {
+                          field.onChange("purchase");
+                          setValue("purchaseId", "");
+                          setValue("oppAccount", "");
+                          setValue("amount", "");
+                        }}
+                      />
+                      Purchase
+                    </label>
                     <label className="flex cursor-not-allowed items-center gap-2 text-sm font-medium text-gray-400">
-                      <Radio checked={field.value === "bom"} disabled onChange={() => field.onChange("bom")} />
+                      <Radio
+                        checked={field.value === "bom"}
+                        disabled
+                        onChange={() => field.onChange("bom")}
+                      />
                       BOM (Coming Soon)
                     </label>
                   </div>
                 )}
               />
-
+          {paymentMode === "purchase" && (
+  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+    <Controller
+      control={control}
+      name="purchaseId"
+      rules={{
+        validate: (v) =>
+          paymentMode !== "purchase" || !!v || "Purchase bill is required",
+      }}
+      render={({ field: { value, onChange } }) => (
+        <Combobox
+          data={purchaseOptions}
+          displayField="label"
+          searchFields={["label"]}
+          value={purchaseOptions.find((p) => p.id === value) || null}
+          onChange={(item: any) => {
+            onChange(item?.id || "");
+            setValue("oppAccount", item?.accountId || "", {
+              shouldValidate: !!item,
+            }); // party auto select
+            setValue("amount", item ? String(item.pendingAmount) : "", {
+              shouldValidate: !!item,
+            }); // pending amount auto
+          }}
+          label="Purchase Bill No"
+          placeholder="Search Purchase Bill..."
+          error={errors.purchaseId?.message as string}
+        />
+      )}
+    />
+  </div>
+)}
+              <div className="border-primary my-8 border-t-3 border-dotted" />
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <Controller
                   control={control}
@@ -205,7 +336,10 @@ export function CashPaymentDrawer({ isOpen, close, onSaved }: CashPaymentDrawerP
                   render={({ field: { value, onChange, ...rest } }) => (
                     <Listbox
                       data={cashAccountOptions}
-                      value={cashAccountOptions.find((item) => item.id === value) || null}
+                      value={
+                        cashAccountOptions.find((item) => item.id === value) ||
+                        null
+                      }
                       onChange={(item) => onChange(item.id)}
                       label="Cash Account"
                       placeholder="Select Cash Account"
@@ -217,7 +351,9 @@ export function CashPaymentDrawer({ isOpen, close, onSaved }: CashPaymentDrawerP
                 />
 
                 <Input
-                  {...register("voucherNo", { required: "Voucher no is required" })}
+                  {...register("voucherNo", {
+                    required: "Voucher no is required",
+                  })}
                   label="Voucher No."
                   placeholder="Auto generated"
                   readOnly
@@ -236,7 +372,10 @@ export function CashPaymentDrawer({ isOpen, close, onSaved }: CashPaymentDrawerP
                         const picked = dates?.[0];
                         if (!picked) return onChange("");
                         const yyyy = picked.getFullYear();
-                        const mm = String(picked.getMonth() + 1).padStart(2, "0");
+                        const mm = String(picked.getMonth() + 1).padStart(
+                          2,
+                          "0",
+                        );
                         const dd = String(picked.getDate()).padStart(2, "0");
                         onChange(`${yyyy}-${mm}-${dd}`);
                       }}
@@ -247,7 +386,7 @@ export function CashPaymentDrawer({ isOpen, close, onSaved }: CashPaymentDrawerP
                 />
               </div>
 
-              <div className="border-t-3 border-dotted border-primary my-8" />
+              <div className="border-primary my-8 border-t-3 border-dotted" />
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div className="sm:col-span-2">
@@ -258,10 +397,13 @@ export function CashPaymentDrawer({ isOpen, close, onSaved }: CashPaymentDrawerP
                     render={({ field: { value, onChange } }) => (
                       <AccountListbox
                         data={oppAccountOptions}
-                        value={oppAccountOptions.find((item) => item.id === value)}
+                        value={oppAccountOptions.find(
+                          (item) => item.id === value,
+                        )}
                         onChange={(item: AccountOption) => onChange(item.id)}
                         label="Opp. Account"
                         placeholder="Select Opp. Account"
+                        disabled={paymentMode === "purchase"}
                         error={errors.oppAccount?.message as string}
                       />
                     )}
@@ -284,20 +426,25 @@ export function CashPaymentDrawer({ isOpen, close, onSaved }: CashPaymentDrawerP
                 placeholder="Enter Narration"
                 error={errors.narration?.message as string}
               />
+              <div className="border-primary my-8 border-t-3 border-dotted" />
+              <PaymentProofDropzone
+                file={paymentProof}
+                onChange={(file) => setPaymentProof(file)}
+              />
             </div>
 
-            <div className="flex justify-end gap-3 border-t border-gray-200 px-4 py-4 dark:border-dark-500 sm:px-5">
-              <Button type="button" onClick={handleClose}>Cancel</Button>
+            <div className="dark:border-dark-500 flex justify-end gap-3 border-t border-gray-200 px-4 py-4 sm:px-5">
+              <Button type="button" onClick={handleClose}>
+                Cancel
+              </Button>
               <Button
                 type="submit"
                 color="primary"
                 disabled={submitting || paymentMode === "bom"}
-              
               >
                 {submitting ? "Saving..." : "Add Cash Payment"}
               </Button>
             </div>
-           
           </form>
         </TransitionChild>
       </Dialog>

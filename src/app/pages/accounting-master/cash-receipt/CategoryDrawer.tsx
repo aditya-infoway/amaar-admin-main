@@ -7,7 +7,7 @@ import {
 } from "@headlessui/react";
 import { XMarkIcon } from "@heroicons/react/24/solid";
 import { Controller, useForm } from "react-hook-form";
-
+import { PaymentProofDropzone } from "../shared/PaymentProofDropzone";
 import { Listbox } from "@/components/shared/form/StyledListbox";
 import { Combobox } from "@/components/shared/form/StyledCombobox";
 import { Button, Input, Radio, Textarea } from "@/components/ui";
@@ -67,7 +67,7 @@ const paymentApi = {
       false,
     ),
   create: (payload: Record<string, any>) =>
-    Post("payment/cash-receipt/create", payload, false),
+    Post("payment/cash-receipt/create", payload, true),
 };
 
 export function CashReceiptDrawer({
@@ -121,16 +121,17 @@ export function CashReceiptDrawer({
     PendingDocOption[]
   >([]);
   const [salesInvoiceLoading, setSalesInvoiceLoading] = useState(false);
-// selected Invoice / Sales Order ka pending amount (sirf display + max limit ke liye)
-const [pendingAmount, setPendingAmount] = useState<number | null>(null);
+  // selected Invoice / Sales Order ka pending amount (sirf display + max limit ke liye)
+  const [pendingAmount, setPendingAmount] = useState<number | null>(null);
+  const [paymentProof, setPaymentProof] = useState<File | null>(null);
   // Drawer open hote hi current date + voucher no set (naya add karte waqt)
   useEffect(() => {
     if (!isOpen) return;
     if (isEdit) return;
 
     const now = new Date();
-  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-  setValue("date", today, { shouldValidate: true });
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    setValue("date", today, { shouldValidate: true });
     const fetchVoucherNo = async () => {
       setVoucherLoading(true);
       try {
@@ -202,17 +203,17 @@ const [pendingAmount, setPendingAmount] = useState<number | null>(null);
         const financialYearId = localStorage.getItem("financialYearId") || "";
         const res = await salesInvoiceApi.list(financialYearId);
         if (res.data?.success) {
-        const mapped: PendingDocOption[] = (res.data.data || []).map(
-  (item: any) => ({
-    id: String(item.id),
-    // ✅ Invoice No + (SO No) — SO na ho to sirf invoice no
-   label: item.salesOrderNo
-  ? `${item.salesInvoiceNo}  |  SO: (${item.salesOrderNo})`
-  : item.salesInvoiceNo || "",
-    accountId: String(item.accountId ?? ""),
-    pendingAmount: Number(item.pendingAmount ?? 0),
-  }),
-);
+          const mapped: PendingDocOption[] = (res.data.data || []).map(
+            (item: any) => ({
+              id: String(item.id),
+              // ✅ Invoice No + (SO No) — SO na ho to sirf invoice no
+              label: item.salesOrderNo
+                ? `${item.salesInvoiceNo}  |  SO: (${item.salesOrderNo})`
+                : item.salesInvoiceNo || "",
+              accountId: String(item.accountId ?? ""),
+              pendingAmount: Number(item.pendingAmount ?? 0),
+            }),
+          );
           setSalesInvoiceOptions(mapped);
         } else {
           setSalesInvoiceOptions([]);
@@ -304,30 +305,111 @@ const [pendingAmount, setPendingAmount] = useState<number | null>(null);
 
   // ✅ NEW — invoice select hone par Opp. Account + Amount auto-fill
   const handleDocSelect = (
-  value: any,
-  onChange: (v: any) => void,
-  options: PendingDocOption[],
-) => {
-  onChange(value);
-  const picked = Array.isArray(value) ? value[0] : value;
-  const pickedId = String(picked?.id ?? picked ?? "");
-  const doc = options.find((o) => o.id === pickedId);
-  if (!doc) return;
-  setValue("oppAccount", doc.accountId as any);
-  setValue("amount", "" as any);          // ✅ user khud enter karega
-  setPendingAmount(doc.pendingAmount);    // ✅ label ke right me dikhega
-};
-useEffect(() => {
-  setPendingAmount(null);
-  setValue("amount", "" as any);
-}, [receiptMode]);
+    value: any,
+    onChange: (v: any) => void,
+    options: PendingDocOption[],
+  ) => {
+    onChange(value);
+    const picked = Array.isArray(value) ? value[0] : value;
+    const pickedId = String(picked?.id ?? picked ?? "");
+    const doc = options.find((o) => o.id === pickedId);
+    if (!doc) return;
+    setValue("oppAccount", doc.accountId as any);
+    setValue("amount", "" as any); // ✅ user khud enter karega
+    setPendingAmount(doc.pendingAmount); // ✅ label ke right me dikhega
+  };
+  useEffect(() => {
+    setPendingAmount(null);
+    setValue("amount", "" as any);
+  }, [receiptMode]);
   const handleClose = () => {
     reset();
+    setPaymentProof(null);
+    setPendingAmount(null);
+    setSalesOrderOptions([]); // save ke baad purana pending amount na dikhe
+    setSalesInvoiceOptions([]);
     close();
   };
 
+  // const onSubmit = async (data: FormCashReceipt) => {
+  //   // ✅ salesorder mode — advance receipt (salesOrderId ke saath)
+  //   let salesOrderId: number | undefined;
+  //   if (data.receiptMode === "salesorder") {
+  //     const picked: any = Array.isArray(data.salesOrderNo)
+  //       ? data.salesOrderNo[0]
+  //       : data.salesOrderNo;
+  //     salesOrderId = Number(picked?.id ?? picked) || undefined;
+  //     if (!salesOrderId) {
+  //       toasterrormsg("Please select a Sales Order.");
+  //       return;
+  //     }
+  //     const so = salesOrderOptions.find((o) => o.id === String(salesOrderId));
+  //     if (so && Number(data.amount) > so.pendingAmount) {
+  //       toasterrormsg(
+  //         `Advance cannot exceed pending amount (${so.pendingAmount}).`,
+  //       );
+  //       return;
+  //     }
+  //   }
+
+  //   // ✅ salesinvoice mode ab real save hoga (salesId ke saath)
+  //   let salesId: number | undefined;
+  //   if (data.receiptMode === "salesinvoice") {
+  //     const picked: any = Array.isArray(data.salesInvoiceNo)
+  //       ? data.salesInvoiceNo[0]
+  //       : data.salesInvoiceNo;
+  //     salesId = Number(picked?.id ?? picked) || undefined;
+  //     if (!salesId) {
+  //       toasterrormsg("Please select a Sales Invoice.");
+  //       return;
+  //     }
+  //     const inv = salesInvoiceOptions.find((o) => o.id === String(salesId));
+  //     if (inv && Number(data.amount) > inv.pendingAmount) {
+  //       toasterrormsg(
+  //         `Amount cannot exceed pending amount (${inv.pendingAmount}).`,
+  //       );
+  //       return;
+  //     }
+  //   }
+
+  //   try {
+  //     setSubmitting(true);
+  //     const financialYearId = localStorage.getItem("financialYearId");
+  //     const companyId = localStorage.getItem("companyId");
+
+  //     const res = await paymentApi.create({
+  //       cashAccountId: Number(data.cashAccount),
+  //       voucherNo: data.voucherNo,
+  //       date: data.date,
+  //       oppAccountId: Number(data.oppAccount),
+  //       amount: Number(data.amount),
+  //       narration: data.narration || "",
+  //       salesId, // invoice se link (manual me undefined)
+  //       salesOrderId, // ✅ NEW — SO advance link
+  //       financialYearId: financialYearId ? Number(financialYearId) : undefined,
+  //       createdBy: companyId ? Number(companyId) : undefined,
+  //       createdType: "Super Admin",
+  //     });
+
+  //     if (res?.data?.status === 400 || res?.data?.success === false) {
+  //       toasterrormsg(res?.data?.message || "Something went wrong.");
+  //       return;
+  //     }
+
+  //     toastsuccessmsg(res?.data?.message || "Cash receipt saved successfully");
+  //     onSaved();
+  //     handleClose();
+  //   } catch (err: any) {
+  //     toasterrormsg(
+  //       err?.response?.data?.message ||
+  //         "Something went wrong. Please try again.",
+  //     );
+  //   } finally {
+  //     setSubmitting(false);
+  //   }
+  // };
   const onSubmit = async (data: FormCashReceipt) => {
-    // ✅ salesorder mode — advance receipt (salesOrderId ke saath)
+    // salesorder mode: advance receipt (salesOrderId ke saath)
     let salesOrderId: number | undefined;
     if (data.receiptMode === "salesorder") {
       const picked: any = Array.isArray(data.salesOrderNo)
@@ -347,7 +429,7 @@ useEffect(() => {
       }
     }
 
-    // ✅ salesinvoice mode ab real save hoga (salesId ke saath)
+    // salesinvoice mode (salesId ke saath)
     let salesId: number | undefined;
     if (data.receiptMode === "salesinvoice") {
       const picked: any = Array.isArray(data.salesInvoiceNo)
@@ -372,19 +454,25 @@ useEffect(() => {
       const financialYearId = localStorage.getItem("financialYearId");
       const companyId = localStorage.getItem("companyId");
 
-      const res = await paymentApi.create({
-        cashAccountId: Number(data.cashAccount),
-        voucherNo: data.voucherNo,
-        date: data.date,
-        oppAccountId: Number(data.oppAccount),
-        amount: Number(data.amount),
-        narration: data.narration || "",
-        salesId, // invoice se link (manual me undefined)
-        salesOrderId, // ✅ NEW — SO advance link
-        financialYearId: financialYearId ? Number(financialYearId) : undefined,
-        createdBy: companyId ? Number(companyId) : undefined,
-        createdType: "Super Admin",
-      });
+      // File upload hai, isliye JSON ki jagah FormData
+      const formData = new FormData();
+      formData.append("cashAccountId", String(Number(data.cashAccount)));
+      formData.append("voucherNo", data.voucherNo);
+      formData.append("date", data.date);
+      formData.append("oppAccountId", String(Number(data.oppAccount)));
+      formData.append("amount", String(Number(data.amount)));
+      formData.append("narration", data.narration || "");
+      formData.append("createdType", "Super Admin");
+
+      if (financialYearId) formData.append("financialYearId", financialYearId);
+      if (companyId) formData.append("createdBy", companyId);
+
+      // undefined append mat karo, warna "undefined" string chali jati hai
+      if (salesId) formData.append("salesId", String(salesId));
+      if (salesOrderId) formData.append("salesOrderId", String(salesOrderId));
+      if (paymentProof) formData.append("paymentProof", paymentProof);
+
+      const res = await paymentApi.create(formData);
 
       if (res?.data?.status === 400 || res?.data?.success === false) {
         toasterrormsg(res?.data?.message || "Something went wrong.");
@@ -403,7 +491,6 @@ useEffect(() => {
       setSubmitting(false);
     }
   };
-
   return (
     <Transition appear show={isOpen} as={Fragment}>
       <Dialog as="div" className="relative z-100" onClose={handleClose}>
@@ -536,7 +623,7 @@ useEffect(() => {
                   )}
                 />
               )}
-
+              <div className="border-primary my-8 border-t-3 border-dotted" />
               {/* Cash Account / Voucher No / Date */}
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <Controller
@@ -593,10 +680,10 @@ useEffect(() => {
                         onChange(`${yyyy}-${mm}-${dd}`);
                       }}
                       options={{
-  locale: {
-    firstDayOfWeek: 1,
-  },
-}}
+                        locale: {
+                          firstDayOfWeek: 1,
+                        },
+                      }}
                       placeholder="Choose date..."
                       error={errors.date?.message}
                     />
@@ -630,36 +717,36 @@ useEffect(() => {
                     )}
                   />
                 </div>
-<div>
-  {/* Label row: left me "Amount", right me pending amount */}
-  <div className="mb-1 flex items-center justify-between">
-    <span className="dark:text-dark-100 text-sm font-medium text-gray-800">
-      Amount
-    </span>
-    {pendingAmount !== null && (
-      <span className="text-xs font-medium text-red-600">
-        Pending: ₹
-        {pendingAmount.toLocaleString("en-IN", {
-          minimumFractionDigits: 2,
-          maximumFractionDigits: 2,
-        })}
-      </span>
-    )}
-  </div>
+                <div>
+                  {/* Label row: left me "Amount", right me pending amount */}
+                  <div className="mb-1 flex items-center justify-between">
+                    <span className="dark:text-dark-100 text-sm font-medium text-gray-800">
+                      Amount
+                    </span>
+                    {pendingAmount !== null && (
+                      <span className="text-xs font-medium text-red-600">
+                        Pending: ₹
+                        {pendingAmount.toLocaleString("en-IN", {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2,
+                        })}
+                      </span>
+                    )}
+                  </div>
 
-  <Input
-    {...register("amount", {
-      required: "Amount is required",
-      validate: (v) =>
-        pendingAmount === null ||
-        Number(v) <= pendingAmount ||
-        `Amount cannot exceed ₹${pendingAmount}`,
-    })}
-    placeholder="Enter amount"
-    type="number"
-    error={errors.amount?.message}
-  />
-</div>
+                  <Input
+                    {...register("amount", {
+                      required: "Amount is required",
+                      validate: (v) =>
+                        pendingAmount === null ||
+                        Number(v) <= pendingAmount ||
+                        `Amount cannot exceed ₹${pendingAmount}`,
+                    })}
+                    placeholder="Enter amount"
+                    type="number"
+                    error={errors.amount?.message}
+                  />
+                </div>
               </div>
 
               {/* Narration */}
@@ -669,6 +756,11 @@ useEffect(() => {
                 label="Narration"
                 placeholder="Enter Narration"
                 error={errors.narration?.message}
+              />
+              <div className="border-primary my-8 border-t-3 border-dotted" />
+              <PaymentProofDropzone
+                file={paymentProof}
+                onChange={setPaymentProof}
               />
             </div>
 

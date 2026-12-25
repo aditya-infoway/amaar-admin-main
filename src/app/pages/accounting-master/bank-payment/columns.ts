@@ -1,7 +1,9 @@
 import { createElement } from "react";
 import { CellContext, ColumnDef } from "@tanstack/react-table";
 // import { TrashIcon } from "@heroicons/react/24/outline";
-import { formatDateDDMMYYYY } from "@/ApiHelper";
+import { formatDateDDMMYYYY, URL as API_URL } from "@/ApiHelper";
+import { EyeIcon } from "@heroicons/react/24/outline";
+import { Button } from "@/components/ui";
 
 import {
   SelectCell,
@@ -43,6 +45,29 @@ const TypeCell = (info: CellContext<BankPayment, unknown>) => {
     type
   );
 };
+const FILE_BASE_URL = API_URL.localurl.replace(/\/$/, ""); // http://localhost:8001
+
+const ProofCell = (info: CellContext<BankPayment, unknown>) => {
+  const proof = info.getValue<string>();
+
+  return createElement(
+    Button,
+    {
+      isIcon: true,
+      variant: "flat",
+      className: "size-7 rounded-full",
+      disabled: !proof,
+      title: proof ? "View payment proof" : "No proof uploaded",
+      onClick: () =>
+        window.open(
+          `${FILE_BASE_URL}/${proof!.replace(/^\//, "")}`,
+          "_blank",
+          "noopener,noreferrer",
+        ),
+    },
+    createElement(EyeIcon, { className: "size-4" }),
+  );
+};
 export const columns: ColumnDef<BankPayment>[] = [
   { id: "select", header: SelectHeader, cell: SelectCell, enableSorting: false },
   { id: "voucherNo", accessorKey: "voucherNo", header: "Voucher No", cell: TextCell },
@@ -74,7 +99,13 @@ export const columns: ColumnDef<BankPayment>[] = [
     header: "Created Type",
     cell: TextCell,
   },
-  // { id: "actions", header: "Actions", cell: RowActions, enableSorting: false },
+{
+  id: "paymentProof",
+  accessorKey: "paymentProof",
+  header: "Proof",
+  cell: ProofCell,
+  enableSorting: false,
+},
 ];
 
 export const exportColumns: ExportColumn<BankPayment>[] = [

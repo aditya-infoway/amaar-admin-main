@@ -8,7 +8,7 @@ export interface Banker {
 }
 export interface CashPayment {
   id: string;
-  paymentMode: "manual" | "bom";
+   paymentMode: "manual" | "purchase" | "bom";
   cashAccount: string;
   voucherNo: string;
     type?: string;
@@ -20,7 +20,7 @@ export interface CashPayment {
   createdType?: string;
   createdAt: string;
   bomNo?: { id: string; label: string }[];
-
+  paymentProof?: string; 
 
 }
 // Add these to your types.ts file
@@ -103,6 +103,7 @@ export interface BankPayment {
   chequeDate?: string;
   chequeClearDate?: string;
   narration: string;
+    paymentProof?: string; 
   createdBy?: string;      // 👈 naya
   createdType?: string;
   createdAt: string;
@@ -117,6 +118,7 @@ export interface CashReceipt {
   oppAccount: string;
   amount: string;
   narration: string;
+    paymentProof?: string; 
   paymentMode:string;
   createdAt: string;
 }
@@ -131,6 +133,7 @@ export interface BankReceipt {
   amount: string;
   transactionMode: "neft" | "rtgs" | "imps" | "cheque" | "upi";
   narration: string;
+    paymentProof?: string; 
   createdAt: string;
 }
 export interface Contra {
@@ -141,6 +144,7 @@ export interface Contra {
   date: string;
   oppAccount: string;
   amount: string;
+    paymentProof?: string; 
   narration: string;
   createdAt: string;
 }

@@ -8,7 +8,7 @@ import { TextCell } from "../shared/tableCells";
 import { ItemMaster } from "./data";
 import { ExportColumn } from "../shared/export";
 
-const RowActions = createRowActions<ItemMaster>("item");
+const RowActions = createRowActions<ItemMaster>("item", { hideDelete: true });
 
 export const columns: ColumnDef<ItemMaster>[] = [
   {

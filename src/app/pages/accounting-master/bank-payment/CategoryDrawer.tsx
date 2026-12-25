@@ -17,7 +17,8 @@ import {
   AccountOption,
 } from "@/components/shared/form/AccountListbox";
 import { Get, Post, toastsuccessmsg, toasterrormsg } from "@/ApiHelper";
-
+import { Combobox } from "@/components/shared/form/StyledCombobox";
+import { PaymentProofDropzone } from "../shared/PaymentProofDropzone";
 interface BankPaymentDrawerProps {
   isOpen: boolean;
   close: () => void;
@@ -32,16 +33,26 @@ const paymentApi = {
       false,
     ),
   create: (payload: Record<string, any>) =>
-    Post("payment/bank/create", payload, false),
+    Post("payment/bank/create", payload, true),
 };
 
 const accountApi = {
   bankList: () => Get("master/account/bank/list", {}, false),
   oppList: () => Get("master/account/opposite/list", {}, false),
 };
+const purchaseApi = {
+  pendingList: () => Get("purchase/pending-list", {}, false),
+};
+type PaymentModeType = "manual" | "purchase" | "bom";
 
-const emptyDefaults = {
+type BankPaymentForm = Omit<BankPayment, "id" | "paymentMode" | "createdAt"> & {
+  paymentMode: PaymentModeType;
+  purchaseId: string;
+};
+
+const emptyDefaults: BankPaymentForm = {
   paymentMode: "manual",
+  purchaseId: "",
   bankAccount: "",
   voucherNo: "",
   date: "",
@@ -52,7 +63,7 @@ const emptyDefaults = {
   chequeDate: "",
   chequeClearDate: "",
   narration: "",
-} as const;
+};
 
 const formatDateForApi = (date: Date): string => {
   const yyyy = date.getFullYear();
@@ -73,7 +84,8 @@ export function BankPaymentDrawer({
   const [oppAccountOptions, setOppAccountOptions] = useState<AccountOption[]>(
     [],
   );
-
+  const [purchaseOptions, setPurchaseOptions] = useState<any[]>([]);
+  const [paymentProof, setPaymentProof] = useState<File | null>(null);
   const {
     register,
     handleSubmit,
@@ -82,7 +94,7 @@ export function BankPaymentDrawer({
     reset,
     setValue,
     formState: { errors },
-  } = useForm<BankPayment & { paymentMode: "manual" | "bom" }>({
+  } = useForm<BankPaymentForm>({
     defaultValues: emptyDefaults,
   });
 
@@ -95,7 +107,8 @@ export function BankPaymentDrawer({
     reset(emptyDefaults);
     setBankAccountOptions([]);
     setOppAccountOptions([]);
-
+    setPurchaseOptions([]);
+    setPaymentProof(null);
     (async () => {
       try {
         const financialYearId = localStorage.getItem("financialYearId") || "";
@@ -132,7 +145,24 @@ export function BankPaymentDrawer({
       }
     })();
   }, [isOpen, reset, setValue]);
-
+  useEffect(() => {
+    if (!isOpen || paymentMode !== "purchase") return;
+    (async () => {
+      try {
+        const res = await purchaseApi.pendingList();
+        setPurchaseOptions(
+          (res?.data?.data || []).map((p: any) => ({
+            id: String(p.purchaseId),
+            label: `${p.billNo} - ${p.supplierName} (Pending ₹${Number(p.pendingAmount).toLocaleString("en-IN")})`,
+            accountId: String(p.accountId),
+            pendingAmount: p.pendingAmount,
+          })),
+        );
+      } catch {
+        toasterrormsg("Failed to load pending purchases");
+      }
+    })();
+  }, [isOpen, paymentMode]);
   const handleClose = () => {
     reset(emptyDefaults);
     close();
@@ -160,22 +190,39 @@ export function BankPaymentDrawer({
       const financialYearId = localStorage.getItem("financialYearId");
       const companyId = localStorage.getItem("companyId");
 
-      const res = await paymentApi.create({
-        bankAccountId: Number(data.bankAccount),
-        voucherNo: data.voucherNo,
-        date: data.date,
-        oppAccountId: Number(data.oppAccount),
-        amount: Number(data.amount),
-        transactionMode: String(data.transactionMode).toUpperCase(),
-        chequeNo: data.transactionMode === "cheque" ? data.chequeNumber : "",
-        chequeDate: data.transactionMode === "cheque" ? data.chequeDate : "",
-        chequeClearDate:
-          data.transactionMode === "cheque" ? data.chequeClearDate : "",
-        narration: data.narration || "",
-        financialYearId: financialYearId ? Number(financialYearId) : undefined,
-        createdBy: companyId ? Number(companyId) : undefined,
-        createdType: "Super Admin",
-      });
+      // File upload hai, isliye JSON ki jagah FormData
+      const formData = new FormData();
+      formData.append("bankAccountId", String(Number(data.bankAccount)));
+      formData.append("voucherNo", data.voucherNo);
+      formData.append("date", data.date);
+      formData.append("oppAccountId", String(Number(data.oppAccount)));
+      formData.append("amount", String(Number(data.amount)));
+      formData.append(
+        "transactionMode",
+        String(data.transactionMode).toUpperCase(),
+      );
+      formData.append("narration", data.narration || "");
+      formData.append("createdType", "Super Admin");
+
+      if (financialYearId) formData.append("financialYearId", financialYearId);
+      if (companyId) formData.append("createdBy", companyId);
+
+      if (data.transactionMode === "cheque") {
+        formData.append("chequeNo", data.chequeNumber);
+        formData.append("chequeDate", data.chequeDate);
+        formData.append("chequeClearDate", data.chequeClearDate || "");
+      }
+
+      // undefined append mat karo, warna "undefined" string chali jati hai
+      if (data.paymentMode === "purchase" && data.purchaseId) {
+        formData.append("purchaseId", String(Number(data.purchaseId)));
+      }
+
+      if (paymentProof) {
+        formData.append("paymentProof", paymentProof);
+      }
+
+      const res = await paymentApi.create(formData);
 
       if (res?.data?.status === 400 || res?.data?.success === false) {
         toasterrormsg(res?.data?.message || "Something went wrong.");
@@ -247,9 +294,27 @@ export function BankPaymentDrawer({
                     <label className="dark:text-dark-100 flex cursor-pointer items-center gap-2 text-sm font-medium text-gray-700">
                       <Radio
                         checked={field.value === "manual"}
-                        onChange={() => field.onChange("manual")}
+                        onChange={() => {
+                          field.onChange("manual");
+                          setValue("purchaseId", "");
+                          setValue("oppAccount", "");
+                          setValue("amount", "");
+                          setPurchaseOptions([]);
+                        }}
                       />
                       Manual
+                    </label>
+                    <label className="dark:text-dark-100 flex cursor-pointer items-center gap-2 text-sm font-medium text-gray-700">
+                      <Radio
+                        checked={field.value === "purchase"}
+                        onChange={() => {
+                          field.onChange("purchase");
+                          setValue("purchaseId", "");
+                          setValue("oppAccount", "");
+                          setValue("amount", "");
+                        }}
+                      />
+                      Purchase
                     </label>
                     <label className="flex cursor-not-allowed items-center gap-2 text-sm font-medium text-gray-400">
                       <Radio
@@ -263,6 +328,47 @@ export function BankPaymentDrawer({
                 )}
               />
 
+              {paymentMode === "purchase" && (
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <Controller
+                    control={control}
+                    name="purchaseId"
+                    rules={{
+                      validate: (v) =>
+                        paymentMode !== "purchase" ||
+                        !!v ||
+                        "Purchase bill is required",
+                    }}
+                    render={({ field: { value, onChange } }) => (
+                      <Combobox
+                        data={purchaseOptions}
+                        displayField="label"
+                        searchFields={["label"]}
+                        value={
+                          purchaseOptions.find((p) => p.id === value) || null
+                        }
+                        onChange={(item: any) => {
+                          onChange(item?.id || "");
+                          setValue("oppAccount", item?.accountId || "", {
+                            shouldValidate: !!item,
+                          });
+                          setValue(
+                            "amount",
+                            item ? String(item.pendingAmount) : "",
+                            {
+                              shouldValidate: !!item,
+                            },
+                          );
+                        }}
+                        label="Purchase Bill No"
+                        placeholder="Search Purchase Bill..."
+                        error={errors.purchaseId?.message as string}
+                      />
+                    )}
+                  />
+                </div>
+              )}
+                  <div className="border-primary my-8 border-t-3 border-dotted" />
               {/* Bank Account / Voucher No / Date */}
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <Controller
@@ -333,6 +439,7 @@ export function BankPaymentDrawer({
                         onChange={(item: AccountOption) => onChange(item.id)}
                         label="Opp. Account"
                         placeholder="Select Opp. Account"
+                        disabled={paymentMode === "purchase"}
                         error={errors.oppAccount?.message as string}
                       />
                     )}
@@ -429,6 +536,11 @@ export function BankPaymentDrawer({
                 label="Narration"
                 placeholder="Enter Narration"
                 error={errors.narration?.message as string}
+              />
+                  <div className="border-primary my-8 border-t-3 border-dotted" />
+              <PaymentProofDropzone
+                file={paymentProof}
+                onChange={setPaymentProof}
               />
             </div>
 
