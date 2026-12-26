@@ -58,8 +58,7 @@ export default function RfqListPage() {
     meta: {
       openEditDrawer: (row: RfqListRow) =>
         navigate(`/RFQ/request-for-quotation/edit/${row.id}`),
-      viewRow: (row: RfqListRow) =>
-        navigate(`/purchase-master/rfq/view/${row.id}`), // Details drawer ya page
+     viewRow: (row: any) => navigate(`/RFQ/request-for-quotation/view/${row.id}`),// Details drawer ya page
       deleteRow: (row) => removeLocally(new Set([row.original.id])),
       deleteRows: (rows) => {
         removeLocally(new Set(rows.map((r) => r.original.id)));

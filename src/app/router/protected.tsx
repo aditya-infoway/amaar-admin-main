@@ -835,6 +835,14 @@ const protectedRoutes: RouteObject = {
                     ).default,
                   }),
                 },
+                 {
+      path: "view/:id", // 👈 add
+      lazy: async () => ({
+        Component: (
+          await import("@/app/pages/RFQ/request-for-quotation/RFQViewPage")
+        ).default,
+      }),
+    },
               ],
             },
             {
@@ -879,6 +887,14 @@ const protectedRoutes: RouteObject = {
                     ).JobCardForm,
                   }),
                 },
+                 {
+      path: "view/:id", // 👈 add
+      lazy: async () => ({
+        Component: (
+          await import("@/app/pages/service-master/job-card/JobCardViewPage")
+        ).default,
+      }),
+    },
               ],
             },
 
@@ -910,6 +926,14 @@ const protectedRoutes: RouteObject = {
                     ).InspectionForm,
                   }),
                 },
+                  {
+      path: "view/:id", // 👈 add
+      lazy: async () => ({
+        Component: (
+          await import("@/app/pages/service-master/inspection-register/InspectionViewPage")
+        ).default,
+      }),
+    },
               ],
             },
             {

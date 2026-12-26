@@ -9,7 +9,10 @@ import { TextCell } from "./../shared/tableCells";
 import { ExportColumn } from "./../shared/export";
 import { JobCard } from "./../shared/types";
 
-const RowActions = createRowActions<JobCard>("job-card");
+const RowActions = createRowActions<JobCard>("job-card", {
+  withView: true,
+  delete: false, 
+});
 
 const fmtDate = (value?: string) => {
   if (!value) return "—";

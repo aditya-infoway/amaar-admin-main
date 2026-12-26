@@ -9,7 +9,10 @@ import { TextCell } from "./../shared/tableCells";
 import { ExportColumn } from "./../shared/export";
 import { Inspection } from "./data";;
 
-const RowActions = createRowActions<Inspection>("inspection");
+const RowActions = createRowActions<Inspection>("inspection", {
+  withView: true,
+  delete: false, 
+});
 
 const fmtDateTime = (date?: string, time?: string) => {
   if (!date) return "—";

@@ -128,6 +128,8 @@ export default function JobCardPage() {
       openEditDrawer: (row: JobCard) => {
         navigate(`/service-master/job-card/edit/${row.id}`);
       },
+      viewRow: (row: JobCard) =>
+    navigate(`/service-master/job-card/view/${row.id}`),
       deleteRow: (row) => handleDeleteOne(row.original),
       deleteRows: (rows) => handleDeleteMany(rows),
     },

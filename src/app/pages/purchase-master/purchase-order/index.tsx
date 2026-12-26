@@ -5,6 +5,7 @@ import {
   PlusIcon,
   TrashIcon,
   CheckIcon,
+  PrinterIcon,
 } from "@heroicons/react/24/outline";
 import {
   Badge,
@@ -368,7 +369,6 @@ function ItemSelectDrawer({
 
 /* ───────────────────────── LIST PAGE (dynamic) ───────────────────────── */
 
-
 /* ───────────────────────── CREATE / MAIN PAGE ───────────────────────── */
 export default function PurchaseOrderPage() {
   const location = useLocation();
@@ -419,6 +419,34 @@ export default function PurchaseOrderPage() {
   const [suppliers, setSuppliers] = useState<any[]>([]);
   const [supplierLoading, setSupplierLoading] = useState(false);
   const [supplierSearch, setSupplierSearch] = useState("");
+  const [quoteMap, setQuoteMap] = useState<
+    Record<number, Record<number, number>>
+  >({});
+  const itemQuotes: Record<number, number> =
+    (poSource === "indent" && addRow.itemId && quoteMap[addRow.itemId]) || {};
+
+  useEffect(() => {
+    setQuoteMap({});
+    if (!selectedIndent) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const id = selectedIndent.indentId || selectedIndent.id;
+        const res = await Get(`purchase-order/indent-quotes/${id}`, {}, false);
+        if (cancelled || !res.data?.success) return;
+        const map: Record<number, Record<number, number>> = {};
+        (res.data.data || []).forEach((q: any) => {
+          (map[q.itemId] ||= {})[q.supplierId] = q.rate;
+        });
+        setQuoteMap(map);
+      } catch {
+        toasterrormsg("Failed to load quoted rates");
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedIndent]);
   const filteredSuppliers = useMemo(() => {
     const q = supplierSearch.trim().toLowerCase();
     if (!q) return suppliers;
@@ -436,26 +464,23 @@ export default function PurchaseOrderPage() {
 
   // history wale (kam rate pehle) -> item supplier -> baaki
   const sortedSuppliers = useMemo(() => {
-    const rank = (s: any, i: number) => {
-      const info = supplierInfoMap[getSupplierKey(s, i)];
-      if (info?.lastRate) return 0;
-      if (info?.isItemSupplier) return 1;
-      return 2;
-    };
-    return filteredSuppliers
-      .map((s, i) => ({ s, i, r: rank(s, i) }))
-      .sort((a, b) => {
-        if (a.r !== b.r) return a.r - b.r;
-        if (a.r === 0) {
-          return (
-            supplierInfoMap[getSupplierKey(a.s, a.i)].lastRate -
-            supplierInfoMap[getSupplierKey(b.s, b.i)].lastRate
-          );
-        }
-        return a.i - b.i;
-      })
+    const data = filteredSuppliers.map((s, i) => {
+      const id = getSupplierKey(s, i);
+      const quoted = itemQuotes[id];
+      const info = supplierInfoMap[id];
+      const rank = quoted
+        ? 0
+        : info?.lastRate
+          ? 1
+          : info?.isItemSupplier
+            ? 2
+            : 3;
+      return { s, i, rank, rate: quoted || info?.lastRate || 0 };
+    });
+    return data
+      .sort((a, b) => a.rank - b.rank || a.rate - b.rate || a.i - b.i)
       .map((x) => x.s);
-  }, [filteredSuppliers, supplierInfoMap]);
+  }, [filteredSuppliers, supplierInfoMap, itemQuotes]);
 
   const hasHistory = Object.values(supplierInfoMap).some(
     (i: any) => i.lastRate,
@@ -642,17 +667,16 @@ export default function PurchaseOrderPage() {
     const sid = Number(
       supplier.id || supplier.accountId || supplier.account_id,
     );
+    if (sid === selectedSupplierId) return; // edit kiya hua rate na ude
 
     setSelectedSupplierId(sid);
     setSelectedSupplierName(
       supplier.accountName || supplier.name || supplier.account_name || "",
     );
 
-    // is supplier ka last purchase rate mile to item ka rate wahi
-    const info = supplierInfoMap[sid];
-    if (info?.lastRate) {
-      setAddRow((r) => ({ ...r, rate: String(info.lastRate) }));
-    }
+    const fallback = poSource === "manual" ? addComboValue?.rate : 0;
+    const rate = itemQuotes[sid] || supplierInfoMap[sid]?.lastRate || fallback;
+    setAddRow((r) => ({ ...r, rate: rate ? String(rate) : "" }));
   };
 
   /* ───────── Add Item section logic ───────── */
@@ -742,10 +766,10 @@ export default function PurchaseOrderPage() {
       toasterrormsg("Quantity must be greater than 0.");
       return;
     }
-    // if (addRateNum <= 0) {
-    //   toasterrormsg("Please enter rate.");
-    //   return;
-    // }
+    if (addRateNum <= 0) {
+      toasterrormsg("Please enter rate.");
+      return;
+    }
 
     const fullSupplier = suppliers.find(
       (s) => (s.id ?? s.accountId ?? s.account_id) === selectedSupplierId,
@@ -797,7 +821,7 @@ export default function PurchaseOrderPage() {
             hsnCode: removed.hsn,
             unit: removed.unit,
             qty: removed.qty,
-            rate: removed.rate,
+            rate: 0,
             gstPct: removed.gstPct,
             taxSlab: String(removed.gstPct),
           },
@@ -1246,7 +1270,7 @@ export default function PurchaseOrderPage() {
 
                     {/* Row 2: Item Name | Unit | Tax % | Qty | ✓ */}
                     <div className="grid grid-cols-2 items-end gap-3 md:grid-cols-12">
-                      <div className="col-span-3 md:col-span-8">
+                      <div className="col-span-3 md:col-span-7">
                         <FieldLabel>Item Name</FieldLabel>
                         <div className={roCls}>{addRow.itemName || "—"}</div>
                       </div>
@@ -1268,38 +1292,41 @@ export default function PurchaseOrderPage() {
                           )}
                         </div>
                       </div>
+                    <div className="md:col-span-1">
+  <FieldLabel required>Qty</FieldLabel>
+  <input
+    type="number"
+    min={0}
+    step="any"
+    value={addRow.qty}
+    onChange={(e) => {
+      setAddRow((r) => ({ ...r, qty: e.target.value }));
+      setAddTouched(false);
+    }}
+    placeholder="Qty"
+    className={
+      iCls +
+      (addTouched && addQtyNum <= 0
+        ? " border-red-400 focus:border-red-400 focus:ring-red-300"
+        : "")
+    }
+  />
+</div>
                       <div className="md:col-span-1">
-                        <FieldLabel required>Qty</FieldLabel>
-                        {poSource === "manual" ? (
-                          <input
-                            type="number"
-                            min={0}
-                            step="any"
-                            value={addRow.qty}
-                            disabled={!hasAddItem}
-                            onChange={(e) => {
-                              setAddRow((r) => ({ ...r, qty: e.target.value }));
-                              setAddTouched(false);
-                            }}
-                            placeholder="Qty"
-                            className={
-                              iCls +
-                              (!hasAddItem
-                                ? " dark:bg-dark-800 cursor-not-allowed bg-gray-50"
-                                : addTouched && addQtyNum <= 0
-                                  ? " border-red-400 focus:border-red-400 focus:ring-red-300"
-                                  : "")
-                            }
-                          />
-                        ) : (
-                          <div
-                            className={roCls + " cursor-not-allowed text-right"}
-                          >
-                            {hasAddItem ? addRow.qty : "—"}
-                          </div>
-                        )}
+                        <FieldLabel required>Rate</FieldLabel>
+                        <input
+                          type="number"
+                          min={0}
+                          step="any"
+                          value={addRow.rate}
+                          disabled={!hasAddItem}
+                          onChange={(e) =>
+                            setAddRow((r) => ({ ...r, rate: e.target.value }))
+                          }
+                          placeholder="0.00"
+                          className={iCls}
+                        />
                       </div>
-
                       <div className="md:col-span-1">
                         <button
                           type="button"
@@ -1351,6 +1378,7 @@ export default function PurchaseOrderPage() {
                           <Th className="w-20">Unit</Th>
                           <Th className="w-20 text-right">Qty</Th>
                           <Th className="w-16 text-center">Tax</Th>
+                          <Th className="w-24 text-right">Rate</Th>
                           <Th className="w-20 text-center">Action</Th>
                         </Tr>
                       </THead>
@@ -1358,7 +1386,7 @@ export default function PurchaseOrderPage() {
                         {items.length === 0 ? (
                           <Tr>
                             <Td
-                              colSpan={8}
+                              colSpan={9}
                               className="py-8 text-center text-sm text-gray-400"
                             >
                               {poSource === "indent"
@@ -1387,6 +1415,7 @@ export default function PurchaseOrderPage() {
                                   {item.gstPct}%
                                 </span>
                               </Td>
+                              <Td className="text-right">{money(item.rate)}</Td>
                               <Td className="text-center">
                                 <Button
                                   variant="flat"
@@ -1411,7 +1440,7 @@ export default function PurchaseOrderPage() {
                             <Td className="text-right">
                               {items.reduce((t, i) => t + Number(i.qty), 0)}
                             </Td>
-                            <Td colSpan={2} />
+                            <Td colSpan={3} />
                           </Tr>
                         </tfoot>
                       )}
@@ -1434,7 +1463,9 @@ export default function PurchaseOrderPage() {
                           <Th>Email</Th>
                           <Th>City</Th>
                           <Th className="text-center">Serial No</Th>
+                          
                           <Th className="text-right">Total Amount</Th>
+                        
                           <Th className="w-16 text-center">Action</Th>
                         </Tr>
                       </THead>
@@ -1472,6 +1503,7 @@ export default function PurchaseOrderPage() {
                               <Td className="text-right font-semibold">
                                 {money(g.grandTotal)}
                               </Td>
+                            
                               <Td className="text-center">
                                 <Button
                                   variant="soft"
@@ -1649,7 +1681,7 @@ export default function PurchaseOrderPage() {
                   </div>
                 ) : (
                   /* Fixed height + scrollbar */
-                <div className="max-h-[calc(100vh-280px)] space-y-3 overflow-y-auto">
+                  <div className="max-h-[calc(100vh-280px)] space-y-3 overflow-y-auto">
                     {sortedSuppliers.map((supplier, index) => {
                       const supplierId = getSupplierKey(supplier, index);
 
@@ -1724,7 +1756,14 @@ export default function PurchaseOrderPage() {
                             <dd className="dark:text-dark-50 text-right font-semibold text-gray-700">
                               {supplier.mobileNo || "—"}
                             </dd>
-
+                            {itemQuotes[supplierId] && (
+                              <>
+                                <dt className="text-gray-500">Quoted Rate</dt>
+                                <dd className="text-success text-right font-semibold">
+                                  {money(itemQuotes[supplierId])}
+                                </dd>
+                              </>
+                            )}
                             {info?.lastRate ? (
                               <>
                                 <dt className="text-gray-500">Last Rate</dt>

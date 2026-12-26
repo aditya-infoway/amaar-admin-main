@@ -172,6 +172,8 @@ export default function UomPage() {
       },
       deleteRow: (row) => handleDeleteOne(row.original),
       deleteRows: (rows) => handleDeleteMany(rows),
+     ...({ refreshData: () => fetchAll() } as any),
+
     },
     filterFns: { fuzzy: fuzzyFilter },
     globalFilterFn: fuzzyFilter,

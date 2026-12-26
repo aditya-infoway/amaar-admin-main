@@ -240,7 +240,8 @@ const unitOptions = isSetMode
 const fetchUoms = async (): Promise<OptionItem[]> => {
   try {
     setLoadingUoms(true);
-    const res = await Get("master/uom/list", {}, false);
+    // 👇 sirf active UOMs
+    const res = await Get("master/uom/list?status=active", {}, false);
     const list = res?.data?.data || [];
     const mapped: OptionItem[] = list.map((u: any) => ({
       id: String(u.uomId),
@@ -248,7 +249,7 @@ const fetchUoms = async (): Promise<OptionItem[]> => {
     }));
 
     // Normal mode me "Set" option nahi dikhega
- setUomOptions(mapped);
+    setUomOptions(mapped);
     return mapped;
   } catch (err) {
     toasterrormsg("Failed to load units");
@@ -336,25 +337,26 @@ useEffect(() => {
       );
     }
   };
-  const fetchCategories = async (): Promise<CategoryOptionItem[]> => {
-    try {
-      setLoadingCategories(true);
-      const res = await Get("master/itemcategory/list", {}, false);
-      const list = res?.data?.data || [];
-      const mapped: CategoryOptionItem[] = list.map((c: any) => ({
-        id: String(c.itemCategoryId),
-        label: c.categoryName,
-        itemCodeType: c.itemCodeType || "manual",
-      }));
-      setCategoryOptions(mapped);
-      return mapped;
-    } catch (err) {
-      toasterrormsg("Failed to load item categories");
-      return [];
-    } finally {
-      setLoadingCategories(false);
-    }
-  };
+const fetchCategories = async (): Promise<CategoryOptionItem[]> => {
+  try {
+    setLoadingCategories(true);
+    // 👇 sirf active categories
+    const res = await Get("master/itemcategory/list?status=active", {}, false);
+    const list = res?.data?.data || [];
+    const mapped: CategoryOptionItem[] = list.map((c: any) => ({
+      id: String(c.itemCategoryId),
+      label: c.categoryName,
+      itemCodeType: c.itemCodeType || "manual",
+    }));
+    setCategoryOptions(mapped);
+    return mapped;
+  } catch (err) {
+    toasterrormsg("Failed to load item categories");
+    return [];
+  } finally {
+    setLoadingCategories(false);
+  }
+};
 
   useEffect(() => {
     fetchCategories();
@@ -439,12 +441,18 @@ useEffect(() => {
   // }, []);
   // ---- Group + Sub Group — main groups aur sub groups dono ----
   // ---- Group + Sub Group: main groups aur sub groups dono ----
-  const fetchGroups = async (): Promise<GroupOptionItem[]> => {
-    try {
-      setLoadingGroups(true);
-      const res = await Get("master/subgroup/parents", {}, false);
-      const list = res?.data?.data || [];
-      const mapped: GroupOptionItem[] = list.map((g: any) => ({
+ const fetchGroups = async (): Promise<GroupOptionItem[]> => {
+  try {
+    setLoadingGroups(true);
+    const res = await Get("master/subgroup/parents", {}, false);
+    const list = res?.data?.data || [];
+
+    // 👇 sirf active groups/subgroups
+    const mapped: GroupOptionItem[] = list
+      .filter(
+        (g: any) => String(g.status || "active").toLowerCase() === "active",
+      )
+      .map((g: any) => ({
         id: String(g.id), // "G-1" ya "S-3"
         label: g.label,
         itemCategoryId:
@@ -452,15 +460,16 @@ useEffect(() => {
         groupId: String(g.groupId),
         subGroupId: g.parentSubGroupId ? String(g.parentSubGroupId) : "",
       }));
-      setAllGroupOptions(mapped);
-      return mapped;
-    } catch (err) {
-      toasterrormsg("Failed to load groups");
-      return [];
-    } finally {
-      setLoadingGroups(false);
-    }
-  };
+
+    setAllGroupOptions(mapped);
+    return mapped;
+  } catch (err) {
+    toasterrormsg("Failed to load groups");
+    return [];
+  } finally {
+    setLoadingGroups(false);
+  }
+};
 
   useEffect(() => {
     fetchGroups();
@@ -584,24 +593,32 @@ useEffect(() => {
   };
   // ---- Location — dynamic from Location Master ----
   // ---- Location: dynamic from Location Master ----
-  const fetchLocations = async (): Promise<OptionItem[]> => {
-    try {
-      setLoadingLocations(true);
-      const res = await Get("master/location/list", {}, false);
-      const list = res?.data?.data || [];
-      const mapped: OptionItem[] = list.map((location: any) => ({
+const fetchLocations = async (): Promise<OptionItem[]> => {
+  try {
+    setLoadingLocations(true);
+    const res = await Get("master/location/list", {}, false);
+    const list = res?.data?.data || [];
+
+    // 👇 sirf active locations
+    const mapped: OptionItem[] = list
+      .filter(
+        (location: any) =>
+          String(location.status || "").toLowerCase() === "active",
+      )
+      .map((location: any) => ({
         id: String(location.locationId),
         label: location.locationName,
       }));
-      setLocationOptions(mapped);
-      return mapped;
-    } catch (err) {
-      toasterrormsg("Failed to load locations");
-      return [];
-    } finally {
-      setLoadingLocations(false);
-    }
-  };
+
+    setLocationOptions(mapped);
+    return mapped;
+  } catch (err) {
+    toasterrormsg("Failed to load locations");
+    return [];
+  } finally {
+    setLoadingLocations(false);
+  }
+};
 
   useEffect(() => {
     fetchLocations();

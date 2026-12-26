@@ -116,6 +116,8 @@ export default function InspectionPage() {
       openEditDrawer: (row: Inspection) => {
         navigate(`/service-master/inspection-register/edit/${row.id}`);
       },
+        viewRow: (row: any) =>
+    navigate(`/service-master/inspection-register/view/${row.id}`),
       deleteRow: (row) => handleDeleteOne(row.original),
       deleteRows: (rows) => handleDeleteMany(rows),
     },

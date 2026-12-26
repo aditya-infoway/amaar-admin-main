@@ -8,8 +8,8 @@ import { createRowActions } from "../shared/createRowActions";
 import { StatusCell, TextCell } from "../shared/tableCells";
 import { ExportColumn } from "../shared/export";
 import { BOM2 } from "./data";
-
-const RowActions = createRowActions<BOM2>("bom2");
+// 👇 hideDelete: true pass karein
+const RowActions = createRowActions<BOM2>("bom2", { hideDelete: true });
 
 export const columns: ColumnDef<BOM2>[] = [
   {

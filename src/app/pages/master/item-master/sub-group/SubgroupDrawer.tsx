@@ -73,19 +73,31 @@ export function SubGroupDrawer({
   const selectedCategoryId = watch("itemCategoryId");
 
   // ---- Category + Group list: drawer khulte hi fresh laao ----
+   // ---- Category + Group list: drawer khulte hi fresh laao ----
   useEffect(() => {
     if (!isOpen) return;
 
     (async () => {
       try {
         setLoadingCategories(true);
-        const res = await Get("master/itemcategory/list", {}, false);
+        // 👇 sirf active categories
+        const res = await Get(
+          "master/itemcategory/list?status=active",
+          {},
+          false,
+        );
         const list = res?.data?.data || [];
         setCategoryOptions(
-          list.map((c: any) => ({
-            id: String(c.itemCategoryId),
-            label: c.categoryName,
-          })),
+          list
+            .filter(
+              (c: any) =>
+                String(c.status || "active").toLowerCase() === "active" ||
+                String(c.itemCategoryId) === String(subGroup?.itemCategoryId || ""),
+            )
+            .map((c: any) => ({
+              id: String(c.itemCategoryId),
+              label: c.categoryName,
+            })),
         );
       } catch (error) {
         // dropdown khali rahega
@@ -97,19 +109,31 @@ export function SubGroupDrawer({
     (async () => {
       try {
         setLoadingGroups(true);
+        // 👇 parents API already active return kar raha hai (backend filter)
         const res = await Get("master/subgroup/parents", {}, false);
         const list = res?.data?.data || [];
         setAllGroupOptions(
-          list.map((g: any) => ({
-            id: String(g.id), // "G-1" (main group) ya "S-3" (sub group)
-            label: g.label,
-            itemCategoryId:
-              g.itemCategoryId != null ? String(g.itemCategoryId) : "",
-            groupId: String(g.groupId),
-            parentSubGroupId: g.parentSubGroupId
-              ? String(g.parentSubGroupId)
-              : "",
-          })),
+          list
+            .filter(
+              (g: any) =>
+                String(g.status || "active").toLowerCase() === "active" ||
+                String(g.id) ===
+                  (subGroup?.parentSubGroupId
+                    ? `S-${subGroup.parentSubGroupId}`
+                    : subGroup?.groupId
+                      ? `G-${subGroup.groupId}`
+                      : ""),
+            )
+            .map((g: any) => ({
+              id: String(g.id), // "G-1" (main group) ya "S-3" (sub group)
+              label: g.label,
+              itemCategoryId:
+                g.itemCategoryId != null ? String(g.itemCategoryId) : "",
+              groupId: String(g.groupId),
+              parentSubGroupId: g.parentSubGroupId
+                ? String(g.parentSubGroupId)
+                : "",
+            })),
         );
       } catch (error) {
         // dropdown khali rahega
@@ -117,7 +141,7 @@ export function SubGroupDrawer({
         setLoadingGroups(false);
       }
     })();
-  }, [isOpen]);
+  }, [isOpen, subGroup]);
   // ---- Selected category ke groups hi dikhao ----
   const filteredGroupOptions = useMemo(() => {
     if (!selectedCategoryId) return [];

@@ -5,7 +5,9 @@ import { TextCell } from "../shared/tableCells";
 import { RfqListRow } from "./data";
 import { ExportColumn } from "../shared/export";
 
-const RowActions = createRowActions<RfqListRow>("RFQ");
+const RowActions = createRowActions<RfqListRow>("RFQ", {
+  delete: false,
+});
 
 export const columns: ColumnDef<RfqListRow>[] = [
   {
